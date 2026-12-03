@@ -1,0 +1,10 @@
+{
+  "name": "solar-system-explorer",
+  "version": "0.1.0",
+  "description": "Interactive WebGL (three.js) solar system for exploring true sizes and distances by zooming.",
+  "private": true,
+  "scripts": {
+    "start": "npx --yes serve . -l 5173"
+  },
+  "license": "MIT"
+}

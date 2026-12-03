@@ -1,0 +1,528 @@
+(function(){
+"use strict";
+const failEl=document.getElementById('fail');
+function fail(){failEl.style.display='grid';}
+if(typeof THREE==='undefined'||!THREE.OrbitControls||typeof Astronomy==='undefined'){fail();return;}
+
+/* ---------- constants & data (1 scene unit = 1,000 km) ---------- */
+const KM=1/1000, C_KMS=299792.458, AU=149597870.7, EARTH_R=6371;
+// r = mean radius (km), a = orbit radius around parent (km), P = orbital period (days)
+const BODIES=[
+ {id:'sun',    name:'Sun',    kind:'Star',         r:695700, a:0,          P:0,        tex:'sun',    col:'#ffb020', spin:.02, view:3,
+  note:"Holds about 99.8% of all the mass in the solar system."},
+ {id:'mercury',name:'Mercury',kind:'Planet',       r:2439.7, a:57.91e6,    P:87.97,    tex:'mercury',col:'#9a948d', spin:.2, view:4.5,
+  note:"The smallest planet, only about 1.4× as wide as our Moon."},
+ {id:'venus',  name:'Venus',  kind:'Planet',       r:6051.8, a:108.21e6,   P:224.70,   tex:'venus',  col:'#e5c88f', spin:.1, view:4.5,
+  note:"Earth's near-twin in size — about 95% of Earth's width."},
+ {id:'earth',  name:'Earth',  kind:'Planet',       r:6371.0, a:149.60e6,   P:365.256,  tex:'earth',  col:'#3d7fd6', spin:.3, tilt:23.4, view:4.5,
+  note:"Home. About 30 Earths would fit side by side between us and the Moon."},
+ {id:'moon',   name:'Moon',   kind:'Moon of Earth',r:1737.4, a:384400,     P:27.32,    tex:'moon',   col:'#bdbdbd', spin:.1, parent:'earth', view:6,
+  note:"About 27% of Earth's width, orbiting roughly 30 Earth-widths away."},
+ {id:'mars',   name:'Mars',   kind:'Planet',       r:3389.5, a:227.94e6,   P:686.98,   tex:'mars',   col:'#c1572f', spin:.28, tilt:25.2, view:4.5,
+  note:"About half of Earth's width (53%)."},
+ {id:'jupiter',name:'Jupiter',kind:'Planet',       r:69911,  a:778.57e6,   P:4332.59,  tex:'jupiter',col:'#d9b48a', spin:.6, tilt:3.1, view:4,
+  note:"Roughly 11× Earth's width — over 1,300 Earths could fit inside."},
+ {id:'saturn', name:'Saturn', kind:'Planet',       r:58232,  a:1433.53e6,  P:10759.22, tex:'saturn', col:'#e0cf9f', spin:.55, tilt:26.7, rings:true, view:7,
+  note:"Its bright rings reach about 2.4 planet-radii out from the center."},
+ {id:'uranus', name:'Uranus', kind:'Planet',       r:25362,  a:2872.46e6,  P:30688.5,  tex:'uranus', col:'#9be3ea', spin:.4, tilt:97.8, view:4.5,
+  note:"Tilted almost 98°, so it rolls around the Sun on its side."},
+ {id:'neptune',name:'Neptune',kind:'Planet',       r:24622,  a:4495.06e6,  P:60182,    tex:'neptune',col:'#4a6fe0', spin:.4, tilt:28.3, view:4.5,
+  note:"The most distant planet; sunlight takes over four hours to reach it."},
+ {id:'pluto',  name:'Pluto',  kind:'Dwarf planet', r:1188.3, a:5906.38e6,  P:90560,    tex:'pluto',  col:'#cfb298', spin:.1, tilt:57, view:5,
+  note:"A dwarf planet: about 19% of Earth's width, and smaller than our Moon."}
+];
+const byId={}; BODIES.forEach(b=>{byId[b.id]=b; b.eph=b.name;});
+
+/* ---------- ephemeris (astronomy-engine) ----------
+   Astronomy gives vectors in EQJ (equatorial J2000, z = celestial north). We rotate to the ecliptic (z = ecliptic north)
+   and then to three.js axes (y up): three = (x, z_ecl, -y_ecl). Counter-clockwise seen from ecliptic north. */
+const OBL=23.4392911*Math.PI/180, COSE=Math.cos(OBL), SINE=Math.sin(OBL), AU_U=AU*KM, DAY_MS=864e5;
+const START_MS=Date.now(), MIN_MS=Date.UTC(1700,0,1), MAX_MS=Date.UTC(2200,11,31);
+let earthGuides=[], earthTerm=null; const _up=new THREE.Vector3(0,1,0);
+function eqj2three(x,y,z,out){return out.set(x,-y*SINE+z*COSE,-(y*COSE+z*SINE));}
+function helioPos(b,date,out){const v=Astronomy.HelioVector(b.eph,date);return eqj2three(v.x*AU_U,v.y*AU_U,v.z*AU_U,out);}
+function geoMoonPos(date,out){const v=Astronomy.GeoVector('Moon',date,false);return eqj2three(v.x*AU_U,v.y*AU_U,v.z*AU_U,out);}
+// Earth's orientation: body-fixed axes (X: lon 0 / equator, Y: lon 90E, Z: north pole) expressed in three.js world axes.
+// Spin = Greenwich apparent sidereal time; EQD->EQJ undoes precession/nutation so the axis is right for any date.
+const earthAx={X:new THREE.Vector3(),Y:new THREE.Vector3(),Z:new THREE.Vector3()}, _bas=new THREE.Matrix4(), _negY=new THREE.Vector3();
+function earthAxes(date){
+  const g=Astronomy.SiderealTime(date)*15*Math.PI/180, c=Math.cos(g), s=Math.sin(g);
+  const rot=Astronomy.Rotation_EQD_EQJ(date), t=Astronomy.MakeTime(date);
+  const conv=(x,y,z,out)=>{const j=Astronomy.RotateVector(rot,new Astronomy.Vector(c*x-s*y,s*x+c*y,z,t));return eqj2three(j.x,j.y,j.z,out);};
+  conv(1,0,0,earthAx.X);conv(0,1,0,earthAx.Y);conv(0,0,1,earthAx.Z);
+}
+
+/* ---------- renderer / scene ---------- */
+let renderer;
+try{
+  renderer=new THREE.WebGLRenderer({antialias:true,logarithmicDepthBuffer:true,powerPreference:'high-performance'});
+}catch(e){fail();return;}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.setSize(window.innerWidth,window.innerHeight);
+document.getElementById('stage').appendChild(renderer.domElement);
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x02030a);
+const camera=new THREE.PerspectiveCamera(45,window.innerWidth/window.innerHeight,0.01,1e8);
+const root=new THREE.Group(); scene.add(root);          // floating origin: root is shifted so the focus sits at (0,0,0)
+const controls=new THREE.OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true; controls.dampingFactor=.08; controls.enablePan=false; controls.zoomSpeed=1.3; controls.rotateSpeed=.7;
+controls.target.set(0,0,0);
+
+scene.add(new THREE.AmbientLight(0xffffff,.16));
+const sunLight=new THREE.PointLight(0xffffff,1.25,0,0); root.add(sunLight);
+
+/* ---------- procedural textures (no external images) ---------- */
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function canvasTex(draw,seed){
+  const c=document.createElement('canvas'); c.width=1024; c.height=512;
+  const g=c.getContext('2d'); draw(g,c.width,c.height,rng(seed));
+  const t=new THREE.CanvasTexture(c); t.anisotropy=renderer.capabilities.getMaxAnisotropy(); return t;
+}
+function blob(g,x,y,rx,ry,fill,alpha){g.globalAlpha=alpha;g.fillStyle=fill;g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fill();g.globalAlpha=1;}
+function bands(g,w,h,r,cols,n){
+  let y=0;const base=h/n;
+  while(y<h){
+    const bh=base*(.35+r()*1.3), c1=cols[Math.floor(r()*cols.length)], c2=cols[Math.floor(r()*cols.length)];
+    const gr=g.createLinearGradient(0,y,0,y+bh); gr.addColorStop(0,c1); gr.addColorStop(1,c2);
+    g.fillStyle=gr; g.fillRect(0,y,w,bh+1); y+=bh;
+  }
+}
+function swirls(g,w,h,r,cols,n,alpha){for(let i=0;i<n;i++){blob(g,r()*w,r()*h,20+r()*90,2+r()*6,cols[Math.floor(r()*cols.length)],alpha);}}
+function craters(g,w,h,r,n,dark){
+  for(let i=0;i<n;i++){const x=r()*w,y=r()*h,rad=2+Math.pow(r(),3)*26;
+    blob(g,x,y,rad,rad,dark,.22);
+    g.strokeStyle='rgba(255,255,255,.12)';g.lineWidth=1.2;g.beginPath();g.arc(x-1,y-1,rad,0,Math.PI*2);g.stroke();}
+}
+function caps(g,w,h,col){
+  let gr=g.createLinearGradient(0,0,0,h*.09);gr.addColorStop(0,col);gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,w,h*.09);
+  gr=g.createLinearGradient(0,h,0,h*.91);gr.addColorStop(0,col);gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,h*.91,w,h*.09);
+}
+const TEX={
+  sun:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#ffae1a';g.fillRect(0,0,w,h);
+    for(let i=0;i<900;i++)blob(g,r()*w,r()*h,3+r()*14,3+r()*12,r()>.5?'#ff8a10':'#ffe27a',.22);},11),
+  mercury:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#8d8680';g.fillRect(0,0,w,h);swirls(g,w,h,r,['#6f6a65','#a39c95'],60,.25);craters(g,w,h,r,220,'#4d4945');},12),
+  venus:()=>canvasTex((g,w,h,r)=>{bands(g,w,h,r,['#e8cf9a','#d8b878','#f0dcae','#cfa96a'],14);swirls(g,w,h,r,['#f6e7c0','#b98f52'],70,.28);},13),
+  earth:()=>canvasTex((g,w,h,r)=>{
+    g.fillStyle='#1b4f94';g.fillRect(0,0,w,h);
+    for(let i=0;i<46;i++){const cx=r()*w,cy=h*.15+r()*h*.7,col=r()>.35?'#3f8a45':(r()>.5?'#9b8a52':'#2f6f38');
+      for(let k=0;k<7;k++)blob(g,cx+(r()-.5)*70,cy+(r()-.5)*40,14+r()*48,10+r()*28,col,.95);}
+    for(let i=0;i<46;i++)blob(g,r()*w,r()*h,30+r()*90,5+r()*14,'#fff',.33);
+    caps(g,w,h,'rgba(245,250,255,.95)');},14),
+  moon:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#a2a2a2';g.fillRect(0,0,w,h);
+    for(let i=0;i<14;i++)blob(g,r()*w,h*.2+r()*h*.6,30+r()*90,25+r()*60,'#6c6c6c',.5);craters(g,w,h,r,320,'#555');},15),
+  mars:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#b5532f';g.fillRect(0,0,w,h);
+    for(let i=0;i<34;i++)blob(g,r()*w,h*.15+r()*h*.7,20+r()*80,15+r()*40,'#6e3320',.33);
+    swirls(g,w,h,r,['#d98a52','#8a3f24'],50,.25);craters(g,w,h,r,70,'#4a2214');caps(g,w,h,'rgba(250,250,250,.9)');},16),
+  jupiter:()=>canvasTex((g,w,h,r)=>{bands(g,w,h,r,['#d8b48a','#b88a60','#efdcc0','#a46f4b','#e6c9a2'],20);
+    swirls(g,w,h,r,['#f4e6d0','#8f5e3e'],120,.3);blob(g,w*.62,h*.64,48,26,'#b5472b',.9);blob(g,w*.62,h*.64,30,14,'#d9784f',.8);},17),
+  saturn:()=>canvasTex((g,w,h,r)=>{bands(g,w,h,r,['#e2d1a2','#c9b27c','#f0e3be','#bda472'],16);swirls(g,w,h,r,['#f7edcf','#a98f5c'],50,.22);},18),
+  uranus:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#9ee2e8';g.fillRect(0,0,w,h);bands(g,w,h,r,['#9ee2e8','#8cd6dd','#b0ecf0'],8);swirls(g,w,h,r,['#cff6f8'],25,.18);},19),
+  neptune:()=>canvasTex((g,w,h,r)=>{bands(g,w,h,r,['#3d63d6','#3556c4','#5a82ee','#2f4cb0'],12);swirls(g,w,h,r,['#8aa8ff','#1f338a'],70,.28);blob(g,w*.3,h*.58,40,22,'#1b2c78',.7);},20),
+  pluto:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#c4a284';g.fillRect(0,0,w,h);
+    for(let i=0;i<30;i++)blob(g,r()*w,r()*h,20+r()*70,15+r()*40,'#7f5f4b',.35);
+    blob(g,w*.5,h*.55,90,70,'#efe3d3',.85);blob(g,w*.43,h*.5,45,40,'#efe3d3',.85);blob(g,w*.57,h*.5,45,40,'#efe3d3',.85);craters(g,w,h,r,50,'#5a4535');},21)
+};
+
+/* ---------- build bodies ---------- */
+const meshes=[];
+const MAXANISO=renderer.capabilities.getMaxAnisotropy();
+BODIES.forEach(b=>{
+  b.pos=new THREE.Vector3(); b.orbitPos=new THREE.Vector3(); b.linePos=new THREE.Vector3(); b.world=new THREE.Vector3(); b.sx=0;b.sy=0;b.px=0;b.vis=false;
+  const g=new THREE.Group(), tilt=new THREE.Group();
+  if(b.id!=='earth')tilt.rotation.z=(b.tilt||0)*Math.PI/180;   // Earth's orientation comes from the ephemeris each frame
+  g.add(tilt);
+  const tex=TEX[b.tex]();
+  const mat=b.id==='sun'?new THREE.MeshBasicMaterial({map:tex}):new THREE.MeshStandardMaterial({map:tex,roughness:1,metalness:0});
+  const mesh=new THREE.Mesh(new THREE.SphereGeometry(b.r*KM,72,48),mat);
+  mesh.userData.id=b.id; tilt.add(mesh); meshes.push(mesh);
+  b.mesh=mesh; b.group=g; root.add(g);
+
+  if(b.rings){
+    const inner=b.r*KM*1.28, outer=b.r*KM*2.41;
+    const geo=new THREE.RingGeometry(inner,outer,160,1);
+    const p=geo.attributes.position, uv=geo.attributes.uv, v=new THREE.Vector3();
+    for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);uv.setXY(i,(v.length()-inner)/(outer-inner),1);}
+    const c=document.createElement('canvas');c.width=512;c.height=4;const cg=c.getContext('2d');
+    const R=rng(77);
+    for(let x=0;x<512;x++){
+      let a=.75; const f=x/512;
+      if(f<.12)a=.18+f*2; else if(f>.5&&f<.57)a=.04; else if(f>.9)a=.35*(1-(f-.9)*8);
+      a*=.65+R()*.5; a=Math.max(0,Math.min(.95,a));
+      const tone=f<.5?'226,208,165':'240,226,190';
+      cg.fillStyle='rgba('+tone+','+a+')';cg.fillRect(x,0,1,4);
+    }
+    const rt=new THREE.CanvasTexture(c);
+    const ring=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:rt,side:THREE.DoubleSide,transparent:true,depthWrite:false}));
+    ring.rotation.x=-Math.PI/2; tilt.add(ring);
+  }
+  if(b.id==='sun'){
+    const c=document.createElement('canvas');c.width=c.height=256;const cg=c.getContext('2d');
+    const gr=cg.createRadialGradient(128,128,0,128,128,128);
+    gr.addColorStop(0,'rgba(255,200,110,1)');gr.addColorStop(.3,'rgba(255,160,60,.45)');gr.addColorStop(1,'rgba(255,120,30,0)');
+    cg.fillStyle=gr;cg.fillRect(0,0,256,256);
+    const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:.9}));
+    glow.scale.setScalar(b.r*KM*5.5); g.add(glow);
+  }
+  if(b.id==='earth'){
+    b.tiltG=tilt; buildEarthGuides(tilt,g,b.r*KM);
+    if(window.EARTH_TEX_URL)new THREE.TextureLoader().load(window.EARTH_TEX_URL,t=>{t.anisotropy=MAXANISO;mesh.material.map=t;mesh.material.needsUpdate=true;});
+  }
+  // orbit line: sampled from the ephemeris (planets: heliocentric path over one period; Moon: geocentric path, rebuilt as time moves)
+  if(b.a){
+    b.orbN=b.id==='pluto'?160:360;
+    const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(b.orbN*3),3));
+    b.orbit=new THREE.LineLoop(geo,new THREE.LineBasicMaterial({color:b.parent?0xaab8dd:0x6f86b8,transparent:true,opacity:.5,depthWrite:false}));
+    b.orbit.frustumCulled=false; root.add(b.orbit);
+    fillOrbit(b,b.parent?START_MS-b.P*DAY_MS/2:START_MS); b.orbMs=START_MS; b.orbReal=performance.now();
+  }
+});
+function fillOrbit(b,startMs){
+  const pa=b.orbit.geometry.attributes.position, v=new THREE.Vector3();
+  for(let i=0;i<b.orbN;i++){
+    const d=new Date(startMs+i/b.orbN*b.P*DAY_MS);
+    if(b.parent)geoMoonPos(d,v);else helioPos(b,d,v);
+    pa.setXYZ(i,v.x,v.y,v.z);
+  }
+  pa.needsUpdate=true;
+}
+// Earth guides: spin axis (red = north end), equator, tropics, polar circles, prime meridian — all in Earth's body frame —
+// plus a dashed line along the orbit-plane normal (fixed in space) so the tilt is visible.
+function buildEarthGuides(tilt,group,R){
+  const guides=new THREE.Group(), k=1.004;
+  const mat=(c,o)=>new THREE.LineBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false});
+  const circle=(lat,c,o)=>{const pts=[],y=Math.sin(lat)*R*k,rr=Math.cos(lat)*R*k;
+    for(let i=0;i<180;i++){const t=i/180*Math.PI*2;pts.push(new THREE.Vector3(Math.cos(t)*rr,y,Math.sin(t)*rr));}
+    return new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts),mat(c,o));};
+  const seg=(a,b,c,o)=>new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,a*R,0),new THREE.Vector3(0,b*R,0)]),mat(c,o));
+  const eq=circle(0,0xffd24a,.95), d=23.4393*Math.PI/180;
+  guides.add(eq,circle(d,0x5fd4e8,.55),circle(-d,0x5fd4e8,.55),circle(Math.PI/2-d,0xb9c4e8,.4),circle(-(Math.PI/2-d),0xb9c4e8,.4));
+  guides.add(seg(0,1.9,0xff5a5a,1),seg(0,-1.9,0x9ab4ff,1));
+  const mer=[];for(let i=0;i<=90;i++){const l=-Math.PI/2+i/90*Math.PI;mer.push(new THREE.Vector3(Math.cos(l)*R*k,Math.sin(l)*R*k,0));}
+  guides.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(mer),mat(0xffa860,.9)));
+  tilt.add(guides);
+  const nrm=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,-2.1*R,0),new THREE.Vector3(0,2.1*R,0)]),
+    new THREE.LineDashedMaterial({color:0xa0a8c0,dashSize:R*.09,gapSize:R*.07,transparent:true,opacity:.7,depthWrite:false}));
+  nrm.computeLineDistances(); group.add(nrm);
+  earthGuides=[guides,nrm];
+
+  // Day/night border: built around +y, then turned each frame so +y points at the Sun.
+  // Dashed great circle = Sun on the horizon (sunrise/sunset line); belt = twilight, Sun 0..18 deg below the horizon
+  // (12 stacked bands of 1.5 deg with fading opacity — plain materials keep the log depth buffer happy).
+  const term=new THREE.Group(), tp=[], rt=R*1.006;
+  for(let i=0;i<180;i++){const t=i/180*Math.PI*2;tp.push(new THREE.Vector3(Math.cos(t)*rt,0,Math.sin(t)*rt));}
+  const tl=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(tp),
+    new THREE.LineDashedMaterial({color:0xffe6b0,dashSize:R*.06,gapSize:R*.04,transparent:true,opacity:.95,depthWrite:false}));
+  tl.computeLineDistances(); term.add(tl);
+  const NB=12, dth=18/NB*Math.PI/180;
+  for(let i=0;i<NB;i++){
+    term.add(new THREE.Mesh(new THREE.SphereGeometry(R*1.005,96,2,0,Math.PI*2,Math.PI/2+i*dth,dth),
+      new THREE.MeshBasicMaterial({color:0xff9a4a,transparent:true,opacity:.34*Math.pow(1-(i+.5)/NB,1.7),depthWrite:false})));
+  }
+  group.add(term); earthTerm=term;
+}
+
+// stars (follow the camera so they stay at infinity)
+const starPos=new Float32Array(3500*3), sr=rng(5);
+for(let i=0;i<3500;i++){const u=sr()*2-1,t=sr()*Math.PI*2,s=Math.sqrt(1-u*u);starPos[i*3]=s*Math.cos(t)*5e7;starPos[i*3+1]=u*5e7;starPos[i*3+2]=s*Math.sin(t)*5e7;}
+const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(starPos,3));
+const stars=new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:1.4,sizeAttenuation:false,transparent:true,opacity:.8,depthWrite:false}));
+stars.frustumCulled=false; scene.add(stars);
+
+/* ---------- lineup layout (true relative sizes, side by side) ---------- */
+const S={mode:'true',blend:0,ms:START_MS,speed:5,guides:true,term:true,focusId:'whole',focusPos:new THREE.Vector3(),tween:null,lineEdge:0,orbits:true,labels:true};
+(function(){
+  let edge=0;
+  BODIES.forEach((b,i)=>{
+    const eff=b.rings?b.r*KM*2.45:b.r*KM;
+    if(i===0){b.linePos.set(0,0,0);edge=eff;return;}
+    const gap=b.id==='moon'?40:120;
+    b.linePos.set(edge+gap+eff,0,0); edge+=gap+2*eff;
+  });
+  S.lineEdge=edge;S.lineMin=-BODIES[0].r*KM;S.lineLen=edge-S.lineMin;
+})();
+
+/* ---------- formatting helpers ---------- */
+const nf=(n,d=0)=>n.toLocaleString('en-US',{maximumFractionDigits:d});
+function sig(n){if(n>=100)return nf(n,0);if(n>=10)return nf(n,1);if(n>=1)return nf(n,2);return nf(n,3);}
+function fmtKm(km){if(km>=1e9)return nf(km/1e9,2)+' billion km';if(km>=1e6)return nf(km/1e6,1)+' million km';if(km>=100)return nf(km,0)+' km';if(km>=1)return nf(km,1)+' km';return nf(km*1000,0)+' m';}
+function fmtTime(s){if(s<1)return nf(s*1000,0)+' ms';if(s<60)return nf(s,1)+' s';if(s<3600)return nf(s/60,1)+' min';if(s<86400)return nf(s/3600,1)+' hours';return nf(s/86400,1)+' days';}
+function fmtPeriod(d){return d<731?nf(d,1)+' days':nf(d/365.25,1)+' years';}
+
+/* ---------- UI: list, info card ---------- */
+const listEl=document.getElementById('list'), infoEl=document.getElementById('info');
+const ENTRIES=[{id:'whole',name:'Whole system',sub:'',sp:true},{id:'earthmoon',name:'Earth & Moon',sub:'',sp:true}]
+  .concat(BODIES.map(b=>({id:b.id,name:b.name,sub:b.id==='pluto'?'dwarf planet':'r '+nf(b.r)+' km',col:b.col})));
+ENTRIES.forEach(e=>{
+  const btn=document.createElement('button');btn.dataset.id=e.id;
+  btn.innerHTML='<span class="sw'+(e.sp?' sp':'')+'" style="'+(e.col?'background:'+e.col:'')+'"></span><span class="nm">'+e.name+'</span><span class="sb">'+e.sub+'</span>';
+  btn.addEventListener('click',()=>focusOn(e.id));listEl.appendChild(btn);
+});
+function markActive(){[...listEl.children].forEach(c=>c.classList.toggle('on',c.dataset.id===S.focusId));
+  BODIES.forEach(b=>b.el.classList.toggle('focus',b.id===S.focusId));}
+
+let viewEl;
+function renderInfo(id){
+  let html='';
+  if(id==='whole'){
+    const sunD=2*byId.sun.r, nep=byId.neptune.a/sunD;
+    html='<h2>Solar system</h2><p>'+(S.mode==='true'
+      ?'Everything here is true to scale: sizes <i>and</i> distances. The Sun is 109 Earth-widths across, yet Neptune orbits about '+nf(nep,0)+' Sun-widths away — which is why the planets are invisible from out here. Zoom in on a dot (or pick one on the left) to find it.'
+      :'Sun, planets and Moon in a row with their true relative sizes (spacing between them is arbitrary). Scroll to zoom along the line, or pick a body on the left.')+'</p>';
+  }else if(id==='earthmoon'){
+    html='<h2>Earth &amp; Moon</h2><p>The Moon is 384,400 km away — about 30 Earth-widths — and 27% of Earth\'s width. '+(S.mode==='true'?'Orbit shown is the true distance.':'In lineup mode the gap is shortened.')+'</p>';
+  }else{
+    const b=byId[id], ratio=b.r/EARTH_R, isMoon=b.id==='moon';
+    const rows=[['Mean radius',nf(b.r,1)+' km'],['Diameter',nf(b.r*2,0)+' km'],['Width vs Earth',sig(ratio)+'×'],['Volume vs Earth',(ratio**3>=1000?nf(ratio**3,0):sig(ratio**3))+'×']];
+    if(b.id!=='sun'){
+      rows.push([isMoon?'Distance from Earth':'Distance from Sun',isMoon?fmtKm(b.a):fmtKm(b.a)+' ('+nf(b.a/AU,2)+' AU)']);
+      rows.push([isMoon?'Light from Earth':'Light from Sun',fmtTime(b.a/C_KMS)]);
+      rows.push(['Orbital period',fmtPeriod(b.P)+(isMoon?' (around Earth)':'')]);
+    }
+    html='<h2>'+b.name+'<span>'+b.kind+'</span></h2><p>'+b.note+'</p><dl>'+rows.map(r=>'<dt>'+r[0]+'</dt><dd>'+r[1]+'</dd>').join('')+'</dl>';
+  }
+  if(id==='earth')html+='<div class="k2">Seasons</div><div id="live"></div>'
+    +'<div class="cams"><button data-cam="sun">View from the Sun</button><button data-cam="side">Side-on (see the tilt)</button></div>'
+    +'<p class="leg"><i style="background:#ff5a5a"></i>north end of spin axis &nbsp;<i style="background:#ffd24a"></i>equator &nbsp;<i style="background:#5fd4e8"></i>tropics &nbsp;<i style="background:#b9c4e8"></i>polar circles &nbsp;<i style="background:#ffa860"></i>prime meridian &nbsp;<i style="background:#a0a8c0"></i>orbit-plane normal (dashed) &nbsp;<i style="background:#ffe6b0"></i>day/night border (dashed) &nbsp;<i style="background:#ff9a4a"></i>twilight belt (Sun 0&ndash;18&deg; below horizon)</p>';
+  else if(id!=='whole'&&id!=='earthmoon'&&id!=='sun')html+='<div class="k2">Right now</div><div id="live"></div>';
+  html+='<div id="view"><div class="k">Current view</div><div id="v1"></div><div id="v3"></div><div id="v2"></div></div>';
+  infoEl.innerHTML=html; viewEl={v1:infoEl.querySelector('#v1'),v2:infoEl.querySelector('#v2'),v3:infoEl.querySelector('#v3'),live:infoEl.querySelector('#live')}; lastLive='';
+}
+let lastLive='';
+const seasonCache={};
+function seasonsOf(y){return seasonCache[y]||(seasonCache[y]=Astronomy.Seasons(y));}
+function latStr(d){return nf(Math.abs(d),1)+'° '+(d>=0?'N':'S');}
+function dayLen(latDeg,decRad){
+  const c=-Math.tan(latDeg*Math.PI/180)*Math.tan(decRad);
+  if(c>=1)return 'polar night'; if(c<=-1)return '24 h (midnight sun)';
+  const m=Math.round(24*60*Math.acos(c)/Math.PI); return Math.floor(m/60)+' h '+('0'+m%60).slice(-2)+' min';
+}
+function liveHTML(){
+  const id=S.focusId; if(id==='whole'||id==='earthmoon'||id==='sun')return '';
+  const b=byId[id], row=(k,v)=>'<dt>'+k+'</dt><dd>'+v+'</dd>';
+  let rows='';
+  if(b.parent){const d=tmpB.copy(b.orbitPos).sub(byId[b.parent].orbitPos).length()/KM;rows+=row('Distance from Earth',nf(d,0)+' km');}
+  else{const d=b.orbitPos.length()/KM;rows+=row('Distance from Sun',nf(d/AU,4)+' AU');rows+=row('',fmtKm(d));}
+  if(id==='earth'){
+    const sd=tmpB.copy(b.orbitPos).negate().normalize(), N=earthAx.Z;
+    const dec=Math.asin(Math.max(-1,Math.min(1,sd.dot(N)))), decD=dec*180/Math.PI;
+    const lon=Math.atan2(sd.dot(earthAx.Y),sd.dot(earthAx.X))*180/Math.PI;
+    const d=new Date(S.ms), s=seasonsOf(d.getUTCFullYear()), t=S.ms;
+    const north=t<s.mar_equinox.date.getTime()?'Winter':t<s.jun_solstice.date.getTime()?'Spring':t<s.sep_equinox.date.getTime()?'Summer':t<s.dec_solstice.date.getTime()?'Autumn':'Winter';
+    const opp={Winter:'Summer',Summer:'Winter',Spring:'Autumn',Autumn:'Spring'};
+    rows+=row('Date (UTC)',d.toISOString().slice(0,16).replace('T',' '));
+    rows+=row('Sun overhead at',latStr(decD)+', '+nf(Math.abs(lon),1)+'° '+(lon>=0?'E':'W'));
+    rows+=row('Northern hemisphere',north)+row('Southern hemisphere',opp[north]);
+    rows+=row('Day length at 45° N',dayLen(45,dec))+row('Day length at 45° S',dayLen(-45,dec));
+    rows+=row('Day length at 70° N',dayLen(70,dec))+row('Day length at 70° S',dayLen(-70,dec));
+    rows+=row('Axis tilt','23.44° (fixed in space)');
+  }
+  return '<dl>'+rows+'</dl>';
+}
+
+/* ---------- date & time UI ---------- */
+const dateTxt=document.getElementById('dateTxt'), dateIn=document.getElementById('dateIn'), yearSl=document.getElementById('yearSl'), speedSel=document.getElementById('speed');
+let slideDrag=false, lastDateTxt='';
+function pause(){S.speed=0;speedSel.value='0';}
+function setDateMs(ms){S.ms=Math.min(MAX_MS,Math.max(MIN_MS,ms));}
+document.getElementById('btnNow').addEventListener('click',()=>setDateMs(Date.now()));
+dateIn.addEventListener('change',()=>{const t=Date.parse(dateIn.value+'T12:00:00Z');if(!isNaN(t)){setDateMs(t);pause();}});
+yearSl.addEventListener('pointerdown',()=>{slideDrag=true;pause();});
+window.addEventListener('pointerup',()=>{slideDrag=false;});
+yearSl.addEventListener('input',()=>{
+  const y=new Date(S.ms).getUTCFullYear(), y0=Date.UTC(y,0,1), y1=Date.UTC(y+1,0,1);
+  setDateMs(y0+Math.min(.99999,yearSl.value/1000)*(y1-y0)); pause();
+});
+document.querySelectorAll('[data-s]').forEach(x=>x.addEventListener('click',()=>{
+  const s=seasonsOf(new Date(S.ms).getUTCFullYear()); setDateMs(s[x.dataset.s].date.getTime()); pause();
+}));
+function syncDateUI(){
+  const iso=new Date(S.ms).toISOString(), txt=iso.slice(0,16).replace('T',' ')+' UTC';
+  if(txt===lastDateTxt)return; lastDateTxt=txt; dateTxt.textContent=txt;
+  if(document.activeElement!==dateIn)dateIn.value=iso.slice(0,10);
+  if(!slideDrag){const y=+iso.slice(0,4), y0=Date.UTC(y,0,1), y1=Date.UTC(y+1,0,1);yearSl.value=Math.round((S.ms-y0)/(y1-y0)*1000);}
+}
+
+// camera presets for the seasons view (Earth is the focus, so the camera orbits Earth's centre)
+infoEl.addEventListener('click',e=>{
+  const a=e.target.closest('[data-cam]'); if(!a)return;
+  const sun=tmpA.copy(byId.sun.pos).sub(byId.earth.pos).normalize(), d=camera.position.length();
+  if(a.dataset.cam==='side')sun.set(-sun.z,0,sun.x).normalize();   // perpendicular to the Sun direction, in the orbit plane
+  camera.position.copy(sun).multiplyScalar(d); controls.update();
+});
+
+// labels
+const labelsEl=document.getElementById('labels');
+BODIES.forEach(b=>{
+  const el=document.createElement('div');el.className='lbl';
+  el.innerHTML='<div class="dot"></div><div class="txt">'+b.name+'</div>';
+  el.querySelector('.dot').addEventListener('click',()=>focusOn(b.id));
+  el.querySelector('.txt').addEventListener('click',()=>focusOn(b.id));
+  labelsEl.appendChild(el); b.el=el; b.txt=el.querySelector('.txt'); b.tw=b.name.length*6.6+18;
+});
+
+/* ---------- focus & camera ---------- */
+const tmpA=new THREE.Vector3(), tmpB=new THREE.Vector3(), tgt=new THREE.Vector3(), fwd=new THREE.Vector3(), prj=new THREE.Vector3();
+function fovTan(){return Math.tan(camera.fov*Math.PI/360);}
+function defaultDist(id){
+  if(id==='whole')return S.mode==='true'?1.1e7:S.lineLen/(2*fovTan()*Math.max(camera.aspect,.6))*1.35;
+  if(id==='earthmoon')return S.mode==='true'?1000:150;
+  const b=byId[id];return b.r*KM*b.view;
+}
+function target(id,e,out){
+  if(id==='whole')return out.set((S.lineEdge+S.lineMin)/2*e,0,0);
+  if(id==='earthmoon'){out.copy(byId.earth.pos);return out.addScaledVector(tmpB.subVectors(byId.moon.pos,byId.earth.pos),.5*e);}
+  return out.copy(byId[id].pos);
+}
+function applyLimits(){
+  const id=S.focusId;
+  if(id==='whole'){controls.minDistance=S.mode==='true'?1000:100;}
+  else if(id==='earthmoon'){controls.minDistance=20;}
+  else controls.minDistance=byId[id].r*KM*1.25;
+  controls.maxDistance=3e7;
+}
+function focusOn(id){
+  S.focusId=id; markActive(); renderInfo(id);
+  S.tween={t0:performance.now(),dur:2400,p0:S.focusPos.clone(),l0:Math.log(camera.position.length()),l1:Math.log(defaultDist(id))};
+  controls.minDistance=0.001; controls.maxDistance=1e8;
+  hideHint();
+}
+function setMode(m){
+  S.mode=m;
+  document.querySelectorAll('#modes button').forEach(x=>x.classList.toggle('on',x.dataset.m===m));
+  focusOn(S.focusId);
+}
+document.querySelectorAll('#modes button').forEach(x=>x.addEventListener('click',()=>setMode(x.dataset.m)));
+document.getElementById('speed').addEventListener('change',e=>S.speed=+e.target.value);
+document.getElementById('chkAxis').addEventListener('change',e=>S.guides=e.target.checked);
+document.getElementById('chkTerm').addEventListener('change',e=>S.term=e.target.checked);
+document.getElementById('chkOrb').addEventListener('change',e=>S.orbits=e.target.checked);
+document.getElementById('chkLbl').addEventListener('change',e=>S.labels=e.target.checked);
+window.addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='Home')focusOn('whole');});
+
+// picking by clicking the canvas
+const ray=new THREE.Raycaster(), ndc=new THREE.Vector2(); let down=null;
+renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];hideHint();});
+renderer.domElement.addEventListener('pointerup',e=>{
+  if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5){down=null;return;} down=null;
+  ndc.set(e.clientX/window.innerWidth*2-1,-(e.clientY/window.innerHeight)*2+1);
+  ray.setFromCamera(ndc,camera);
+  const hit=ray.intersectObjects(meshes,false)[0];
+  if(hit)focusOn(hit.object.userData.id);
+});
+
+const hintEl=document.getElementById('hint');
+function hideHint(){hintEl.style.opacity='0';}
+setTimeout(hideHint,12000);
+renderer.domElement.addEventListener('wheel',hideHint,{passive:true});
+
+function onResize(){camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight);}
+window.addEventListener('resize',onResize);
+
+/* ---------- main loop ---------- */
+function easeIO(x){return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;}
+let last=performance.now(), lastV1='', lastV2='';
+
+function updateLabels(){
+  const W=window.innerWidth,H=window.innerHeight,tanH=fovTan();
+  camera.getWorldDirection(fwd);
+  BODIES.forEach(b=>{
+    b.world.copy(b.pos).add(root.position);
+    tmpA.copy(b.world).sub(camera.position);
+    const depth=tmpA.dot(fwd);
+    if(depth<=0){b.vis=false;return;}
+    prj.copy(b.world).project(camera);
+    b.sx=(prj.x*.5+.5)*W; b.sy=(-prj.y*.5+.5)*H; b.px=b.r*KM/(depth*tanH)*(H/2); b.vis=true;
+  });
+  const order=BODIES.slice().sort((a,b)=>((b.id===S.focusId)-(a.id===S.focusId))||(b.r-a.r));
+  const placed=[];
+  order.forEach(b=>{
+    const el=b.el;
+    if(!S.labels||!b.vis||b.sx<-60||b.sx>W+60||b.sy<-30||b.sy>H+30||b.px>Math.max(W,H)){el.style.display='none';return;}
+    el.style.display='block';
+    el.style.transform='translate('+b.sx.toFixed(1)+'px,'+b.sy.toFixed(1)+'px)';
+    el.classList.toggle('nodot',b.px>=8);
+    const left=Math.max(10,b.px+8); b.txt.style.left=left.toFixed(1)+'px';
+    const r={x0:b.sx+left,x1:b.sx+left+b.tw,y0:b.sy-10,y1:b.sy+10};
+    let hide=placed.some(p=>r.x0<p.x1&&r.x1>p.x0&&r.y0<p.y1&&r.y1>p.y0);
+    if(b.id==='moon'&&byId.earth.vis&&Math.hypot(b.sx-byId.earth.sx,b.sy-byId.earth.sy)<46&&S.focusId!=='moon')hide=true;
+    el.classList.toggle('notxt',hide);
+    if(!hide)placed.push(r);
+  });
+}
+
+function frame(now){
+  const dt=Math.min(.1,(now-last)/1000);last=now;
+  S.ms=Math.min(MAX_MS,Math.max(MIN_MS,S.ms+dt*S.speed*DAY_MS));
+  const date=new Date(S.ms);
+  const bt=S.mode==='line'?1:0; S.blend+=(bt-S.blend)*Math.min(1,dt*3); if(Math.abs(bt-S.blend)<5e-4)S.blend=bt;
+  const e=S.blend*S.blend*(3-2*S.blend);
+
+  BODIES.forEach(b=>{
+    if(b.a){
+      if(b.parent){geoMoonPos(date,tmpA);b.orbitPos.copy(byId[b.parent].orbitPos).add(tmpA);}
+      else helioPos(b,date,b.orbitPos);
+    }
+    b.pos.lerpVectors(b.orbitPos,b.linePos,e);
+    b.group.position.copy(b.pos);
+    if(b.id==='earth'){
+      earthAxes(date);
+      _bas.makeBasis(earthAx.X,earthAx.Z,_negY.copy(earthAx.Y).negate());   // sphere UVs: local +x = lon 0, +y = north, +z = lon 90W
+      b.tiltG.quaternion.setFromRotationMatrix(_bas);
+    }else b.mesh.rotation.y+=dt*b.spin;
+  });
+  const moon=byId.moon;
+  if(S.orbits&&e<1&&(Math.abs(S.ms-moon.orbMs)>8*DAY_MS)&&now-moon.orbReal>150){   // keep the Moon's path current
+    fillOrbit(moon,S.ms-moon.P*DAY_MS/2);moon.orbMs=S.ms;moon.orbReal=now;
+  }
+  earthGuides.forEach(o=>o.visible=S.guides);
+  if(earthTerm){   // same Sun direction the light uses, so the belt always matches the shading
+    earthTerm.visible=S.term;
+    earthTerm.quaternion.setFromUnitVectors(_up,tmpA.copy(byId.sun.pos).sub(byId.earth.pos).normalize());
+  }
+
+  target(S.focusId,e,tgt);
+  if(S.tween){
+    const k=Math.min(1,(now-S.tween.t0)/S.tween.dur), ee=easeIO(k);
+    S.focusPos.lerpVectors(S.tween.p0,tgt,ee);
+    camera.position.setLength(Math.exp(S.tween.l0+(S.tween.l1-S.tween.l0)*ee));
+    if(k>=1){S.tween=null;applyLimits();}
+  }else S.focusPos.copy(tgt);
+  root.position.copy(S.focusPos).negate();
+  sunLight.position.copy(byId.sun.pos);
+
+  controls.update();
+  stars.position.copy(camera.position);
+
+  // orbit lines
+  const cdist=camera.position.length(), op=.5*(1-e)*(S.orbits?1:0);
+  BODIES.forEach(b=>{
+    if(!b.orbit)return;
+    if(b.parent)b.orbit.position.copy(byId[b.parent].pos);
+    b.orbit.material.opacity=op;
+    b.orbit.visible=op>.01&&(b.parent||cdist>b.a*KM*2e-5);
+  });
+
+  renderer.render(scene,camera);
+  updateLabels();
+
+  // view readout
+  const Wkm=2*cdist*fovTan()*camera.aspect*1000;
+  const v1='Screen width ≈ <b>'+fmtKm(Wkm)+'</b>';
+  let v3='= <b>'+sig(Wkm/(2*EARTH_R))+'</b> Earth-widths';
+  if(Wkm>1.5e8)v3+=' = <b>'+sig(Wkm/AU)+'</b> AU';
+  const v2='Light needs <b>'+fmtTime(Wkm/C_KMS)+'</b> to cross this view';
+  syncDateUI();
+  if(viewEl){
+    if(viewEl.live){const h=liveHTML();if(h!==lastLive){viewEl.live.innerHTML=h;lastLive=h;}}
+    if(v1!==lastV1){viewEl.v1.innerHTML=v1;viewEl.v3.innerHTML=v3;lastV1=v1;}
+    if(v2!==lastV2){viewEl.v2.innerHTML=v2;lastV2=v2;}
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ---------- start ---------- */
+camera.position.set(.25,.5,1).setLength(1.1e7);
+applyLimits(); markActive(); renderInfo('whole');
+requestAnimationFrame(frame);
+})();

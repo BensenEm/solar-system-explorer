@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solar System Scale Explorer</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="stage"></div>
+<div id="labels"></div>
+
+<aside id="panel">
+  <h1>Solar System Scale Explorer<small>Drag to orbit · scroll to zoom</small></h1>
+  <div class="seg" id="modes">
+    <button data-m="true" class="on">True scale</button>
+    <button data-m="line">Size lineup</button>
+  </div>
+  <div id="list"></div>
+  <div class="datebox">
+    <div class="drow"><b id="dateTxt"></b><button id="btnNow">Now</button></div>
+    <input type="range" id="yearSl" min="0" max="1000" value="0" title="Scrub through the year">
+    <div class="seas">
+      <button data-s="mar_equinox">Mar equinox</button>
+      <button data-s="jun_solstice">Jun solstice</button>
+      <button data-s="sep_equinox">Sep equinox</button>
+      <button data-s="dec_solstice">Dec solstice</button>
+    </div>
+    <input type="date" id="dateIn" min="1700-01-01" max="2200-12-31">
+  </div>
+  <div class="opts">
+    <label>Time speed
+      <select id="speed">
+        <option value="0">Paused</option>
+        <option value="0.0416667">1 hour / s</option>
+        <option value="0.25">6 hours / s</option>
+        <option value="1">1 day / s</option>
+        <option value="5" selected>5 days / s</option>
+        <option value="25">25 days / s</option>
+        <option value="100">100 days / s</option>
+      </select>
+    </label>
+    <label>Earth axis &amp; equator <input type="checkbox" id="chkAxis" checked></label>
+    <label>Day/night border <input type="checkbox" id="chkTerm" checked></label>
+    <label>Orbit lines <input type="checkbox" id="chkOrb" checked></label>
+    <label>Labels <input type="checkbox" id="chkLbl" checked></label>
+  </div>
+</aside>
+
+<section id="info"></section>
+<div id="hint">Drag to rotate · scroll or pinch to zoom · click any body or pick one on the left</div>
+<div id="fail"><div><h2>WebGL isn't available</h2><p style="color:#8f9bb9">This explorer needs a browser with WebGL enabled.</p></div></div>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script src="vendor/astronomy.browser.min.js"></script>
+<script src="textures/earth-texture.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
