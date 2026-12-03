@@ -219,6 +219,11 @@ function buildEarthGuides(tilt,group,R){
     term.add(new THREE.Mesh(new THREE.SphereGeometry(R*1.005,96,2,0,Math.PI*2,Math.PI/2+i*dth,dth),
       new THREE.MeshBasicMaterial({color:0xff9a4a,transparent:true,opacity:.34*Math.pow(1-(i+.5)/NB,1.7),depthWrite:false})));
   }
+  // arrow toward the Sun (starts at the subsolar point)
+  term.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0,R*1.006,0),new THREE.Vector3(0,2.1*R,0)]),
+    new THREE.LineBasicMaterial({color:0xfff27a,depthWrite:false})));
+  const head=new THREE.ConeGeometry(R*.1,R*.4,20); head.translate(0,2.3*R,0);
+  term.add(new THREE.Mesh(head,new THREE.MeshBasicMaterial({color:0xfff27a})));
   group.add(term); earthTerm=term;
 }
 
@@ -282,7 +287,8 @@ function renderInfo(id){
     html='<h2>'+b.name+'<span>'+b.kind+'</span></h2><p>'+b.note+'</p><dl>'+rows.map(r=>'<dt>'+r[0]+'</dt><dd>'+r[1]+'</dd>').join('')+'</dl>';
   }
   if(id==='earth')html+='<div class="k2">Seasons</div><div id="live"></div>'
-    +'<div class="cams"><button data-cam="sun">View from the Sun</button><button data-cam="side">Side-on (see the tilt)</button></div>'
+    +'<div class="cams"><button data-cam="sun">View from the Sun</button><button data-cam="side">Side-on to the Sun</button><button data-cam="fixed" class="wide" title="Camera fixed in space: the axis keeps the same angle all year, the Sun swings around it">Fixed view (axis tilt constant)</button></div>'
+    +'<p class="leg">The axis points at the same spot in space all year. Seasons come from the changing <em>angle between the axis and the sunlight</em> (light-yellow arrow = direction to the Sun). The Sun-relative views hide this at the equinoxes, so use <b>Fixed view</b> and scrub the date.</p>'
     +'<p class="leg"><i style="background:#ff5a5a"></i>north end of spin axis &nbsp;<i style="background:#ffd24a"></i>equator &nbsp;<i style="background:#5fd4e8"></i>tropics &nbsp;<i style="background:#b9c4e8"></i>polar circles &nbsp;<i style="background:#ffa860"></i>prime meridian &nbsp;<i style="background:#a0a8c0"></i>orbit-plane normal (dashed) &nbsp;<i style="background:#ffe6b0"></i>day/night border (dashed) &nbsp;<i style="background:#ff9a4a"></i>twilight belt (Sun 0&ndash;18&deg; below horizon)</p>';
   else if(id!=='whole'&&id!=='earthmoon'&&id!=='sun')html+='<div class="k2">Right now</div><div id="live"></div>';
   html+='<div id="view"><div class="k">Current view</div><div id="v1"></div><div id="v3"></div><div id="v2"></div></div>';
@@ -348,6 +354,13 @@ infoEl.addEventListener('click',e=>{
   const a=e.target.closest('[data-cam]'); if(!a)return;
   const sun=tmpA.copy(byId.sun.pos).sub(byId.earth.pos).normalize(), d=camera.position.length();
   if(a.dataset.cam==='side')sun.set(-sun.z,0,sun.x).normalize();   // perpendicular to the Sun direction, in the orbit plane
+  else if(a.dataset.cam==='fixed'){
+    // Classic seasons diagram: look along (orbit normal x spin axis) so the axis tilt lies in the picture plane, leaning right.
+    // The camera direction is fixed in space, so the axis keeps the same on-screen angle all year while the Sun swings around.
+    const A=earthAx.Z, up=_up; sun.crossVectors(up,A);
+    if(sun.lengthSq()<1e-9)return; sun.normalize();
+    if(A.dot(tmpB.crossVectors(tmpC.copy(sun).negate(),up))<0)sun.negate();   // right = forward x up; make the axis lean to the right
+  }
   camera.position.copy(sun).multiplyScalar(d); controls.update();
 });
 
@@ -362,7 +375,7 @@ BODIES.forEach(b=>{
 });
 
 /* ---------- focus & camera ---------- */
-const tmpA=new THREE.Vector3(), tmpB=new THREE.Vector3(), tgt=new THREE.Vector3(), fwd=new THREE.Vector3(), prj=new THREE.Vector3();
+const tmpA=new THREE.Vector3(), tmpB=new THREE.Vector3(), tmpC=new THREE.Vector3(), tgt=new THREE.Vector3(), fwd=new THREE.Vector3(), prj=new THREE.Vector3();
 function fovTan(){return Math.tan(camera.fov*Math.PI/360);}
 function defaultDist(id){
   if(id==='whole')return S.mode==='true'?1.1e7:S.lineLen/(2*fovTan()*Math.max(camera.aspect,.6))*1.35;

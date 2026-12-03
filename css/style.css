@@ -36,6 +36,7 @@ h1 small{display:block;font-weight:400;color:var(--mut);font-size:12px;margin-to
 #info .k2{margin-top:12px;color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.8px;margin-bottom:4px}
 .cams{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
 .cams button{border:1px solid var(--line);background:rgba(124,196,255,.14);color:var(--tx);border-radius:8px;font:inherit;font-size:12px;padding:5px 6px;cursor:pointer}
+.cams button.wide{grid-column:1/-1}
 .cams button:hover{background:rgba(124,196,255,.3)}
 #info .leg{font-size:11px;line-height:1.9;color:var(--mut);margin:8px 0 0}
 #info .leg i{display:inline-block;width:10px;height:3px;border-radius:2px;vertical-align:middle;margin-right:4px}
