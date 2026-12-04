@@ -26,6 +26,8 @@ Static site, no bundler. three.js r128 and OrbitControls are vendored as classic
 - **Object registry:** every object is one `OBJECTS` entry (category star|planet|moon|manmade|unknown, `phys`, `motion`, `look`,
   `features`, `state`; schema documented above the array). `state.visible/trail` are user toggles (sidebar, persisted in localStorage
   key `sse.v1`) and are honoured by rendering, labels, picking and orbit lines. Parents must precede children in the array.
+- **Motion kinds:** `helio`/`geo` (astronomy-engine), `jmoon` (Galilean moons, `Astronomy.JupiterMoons`), `kepler` (JPL elements, ecliptic J2000, solved in `keplerPos`),
+  `fixed` (Sun). Orient kinds: `earth`, `iau`, `locked` (parent's axis, lon 0 faces parent), `fixed` (unknown pole).
 - **Orientation:** `orientAxes(o,date)` fills `o.ax` (X lon 0, Y lon 90E, Z north) for every object: Earth from sidereal time +
   `Rotation_EQD_EQJ` (precise), others from `Astronomy.RotationAxis` (IAU). Applied as basis `makeBasis(X,Z,-Y)` to `o.orient`
   (sphere UVs need local +x = lon 0, +y = north, +z = lon 90W). Rotation only advances with the simulated date.

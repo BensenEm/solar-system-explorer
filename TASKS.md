@@ -34,7 +34,8 @@ Frames: `inertial` (ecliptic), `sun-locked` (co-rotating with the focus-Sun line
 - [ ] Earth: clouds, city lights, ocean specular, atmosphere. Saturn ring texture + shadow.
 
 ## Phase 5: New content
-- [ ] Moons of Mars/Jupiter/Saturn; asteroid + Kuiper belts; Ceres, Eris, Haumea, Makemake.
+- [x] Galilean moons (astronomy-engine, tidally locked); dwarf planets Ceres, Eris, Haumea, Makemake (Kepler elements from JPL SBDB, epoch JD 2461200.5; procedural textures, pole unknown -> no guides).
+- [ ] Moons of Mars (Phobos, Deimos) and Saturn (Titan...) need orbital elements; asteroid + Kuiper belts (needs real data, e.g. an SBDB sample).
 - [ ] Manmade: ISS, Hubble, Tiangong, probes (Voyager, JWST, Parker). TLE snapshot via satellite.js. No Starlink.
 - [ ] Unknown: Planet Nine (hypothetical), 'Oumuamua, Borisov.
 

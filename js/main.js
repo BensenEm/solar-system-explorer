@@ -9,8 +9,9 @@ const KM=1/1000, C_KMS=299792.458, AU=149597870.7, EARTH_R=6371;
 /* ---------- object registry ----------
    Every object (star, planet, moon, later manmade / unknown) is one entry with the same shape:
      id, name, category, subtype?, parent?, note
-     phys    { r: mean radius km, orient: 'earth' | 'iau' }   rotation + axis come from the ephemeris (see orientAxes)
-     motion  { kind: 'fixed' | 'helio' | 'geo', eph: astronomy-engine body, a: orbit radius km (info), P: period days (info + orbit-line span), n: orbit-line samples }
+     phys    { r: mean radius km, orient: 'earth' | 'iau' (IAU pole) | 'locked' (tidally locked to parent) | 'fixed' (unknown pole: ecliptic north) }   rotation + axis come from the ephemeris (see orientAxes)
+     motion  { kind: 'fixed' | 'helio' | 'geo' | 'jmoon' | 'kepler', eph: astronomy-engine body (or Jupiter-moon name), el: Kepler elements for 'kepler' (JPL SBDB, ecliptic J2000),
+              a: orbit radius km (info), P: period days (info + orbit-line span), n: orbit-line samples }
      look    { tex, col, view: default camera distance in radii, rings?,
               photoFile?: script that sets TEXTURE_DATA[id] (data URI), lazy-loaded; photoVar?: window global already holding a data URI }
               (procedural TEX is the fallback until the photo has loaded, and for Pluto; credits are in the sidebar footer)
@@ -23,6 +24,12 @@ const CATEGORIES=[
 const mk=(id,name,category,o)=>Object.assign({id,name,category,state:{visible:true,trail:true}},o);
 const planet=(id,name,r,a,P,tex,col,view,note,extra)=>mk(id,name,'planet',Object.assign({note,
   phys:{r,orient:'iau'},motion:{kind:'helio',eph:name,a:a*1e6,P,n:360},look:{tex,col,view},features:{guides:true}},extra));
+// dwarf planets with Kepler elements (JPL SBDB, osculating at epoch jd; a in AU). Pole unknown -> orient 'fixed', no guides.
+const dwarf=(id,name,r,el,tex,col,view,note)=>mk(id,name,'planet',{subtype:'Dwarf planet',note,phys:{r,orient:'fixed'},
+  motion:{kind:'kepler',el,a:el.a*149597870.7,P:el.per,n:360},look:{tex,col,view},features:{}});
+// Galilean moons: positions from astronomy-engine (relative to Jupiter), tidally locked
+const jmoon=(id,name,r,a,P,col,note)=>mk(id,name,'moon',{parent:'jupiter',note,phys:{r,orient:'locked'},
+  motion:{kind:'jmoon',eph:id,a,P,n:120},look:{tex:id,col,view:6},features:{guides:true}});
 const OBJECTS=[
   mk('sun','Sun','star',{note:"Holds about 99.8% of all the mass in the solar system.",
     phys:{r:695700,orient:'iau'},motion:{kind:'fixed',eph:'Sun',a:0,P:0},look:{tex:'sun',col:'#ffb020',view:3},features:{}}),
@@ -33,11 +40,23 @@ const OBJECTS=[
   mk('moon','Moon','moon',{parent:'earth',note:"About 27% of Earth's width, orbiting roughly 30 Earth-widths away.",
     phys:{r:1737.4,orient:'iau'},motion:{kind:'geo',eph:'Moon',a:384400,P:27.32,n:360},look:{tex:'moon',col:'#bdbdbd',view:6},features:{guides:true}}),
   planet('mars','Mars',3389.5,227.94,686.98,'mars','#c1572f',4.5,"About half of Earth's width (53%).",{features:{guides:true,twilight:true}}),
+  dwarf('ceres','Ceres',469.7,{a:2.7655526,e:0.0796922951,i:10.5880278,om:80.2486268,w:73.2942145,ma:274.419346,jd:2461200.5,per:1679.85312},'ceres','#9a948d',5,
+    "The largest object in the asteroid belt, and the only dwarf planet in the inner solar system."),
   planet('jupiter','Jupiter',69911,778.57,4332.59,'jupiter','#d9b48a',4,"Roughly 11× Earth's width — over 1,300 Earths could fit inside."),
+  jmoon('io','Io',1821.6,421700,1.769,'#e8d36a',"The most volcanically active body in the solar system."),
+  jmoon('europa','Europa',1560.8,671034,3.551,'#d9cdb8',"An ice-covered moon with a salty ocean beneath the surface."),
+  jmoon('ganymede','Ganymede',2634.1,1070412,7.155,'#8d8478',"The largest moon in the solar system — bigger than Mercury."),
+  jmoon('callisto','Callisto',2410.3,1882709,16.689,'#6a6157',"A heavily cratered, ancient surface that has barely changed in billions of years."),
   planet('saturn','Saturn',58232,1433.53,10759.22,'saturn','#e0cf9f',7,"Its bright rings reach about 2.4 planet-radii out from the center.",{look:{tex:'saturn',col:'#e0cf9f',view:7,rings:true}}),
   planet('uranus','Uranus',25362,2872.46,30688.5,'uranus','#9be3ea',4.5,"Tilted almost 98°, so it rolls around the Sun on its side."),
   planet('neptune','Neptune',24622,4495.06,60182,'neptune','#4a6fe0',4.5,"The most distant planet; sunlight takes over four hours to reach it."),
-  planet('pluto','Pluto',1188.3,5906.38,90560,'pluto','#cfb298',5,"A dwarf planet: about 19% of Earth's width, and smaller than our Moon.",{subtype:'Dwarf planet'})
+  planet('pluto','Pluto',1188.3,5906.38,90560,'pluto','#cfb298',5,"A dwarf planet: about 19% of Earth's width, and smaller than our Moon.",{subtype:'Dwarf planet'}),
+  dwarf('haumea','Haumea',780,{a:43.0602902,e:0.194443015,i:28.2084739,om:121.786056,w:240.690547,ma:223.210412,jd:2461200.5,per:103208.117},'haumea','#e6e2dc',6,
+    "A fast-spinning, egg-shaped dwarf planet (drawn here as a sphere) with two small moons."),
+  dwarf('makemake','Makemake',715,{a:45.5709332,e:0.158888995,i:29.027856,om:79.2948338,w:297.092273,ma:169.937996,jd:2461200.5,per:112364.807},'makemake','#c08a62',6,
+    "A bright, reddish dwarf planet in the Kuiper belt."),
+  dwarf('eris','Eris',1163,{a:67.9339469,e:0.438238535,i:43.9258279,om:36.0047704,w:150.794924,ma:211.774434,jd:2461200.5,per:204516.663},'eris','#e6e4df',5,
+    "Almost exactly Pluto's size but about 27% more massive. One lap around the Sun takes about 560 years.")
 ];
 OBJECTS.find(o=>o.id==='pluto').motion.n=160;   // Pluto is slow to sample (~1.7 ms/call)
 // photo textures available as textures/<id>.js (Solar System Scope, CC BY 4.0; Pluto has none yet)
@@ -53,17 +72,34 @@ const START_MS=Date.now(), MIN_MS=Date.UTC(1700,0,1), MAX_MS=Date.UTC(2200,11,31
 const _up=new THREE.Vector3(0,1,0);
 function eqj2three(x,y,z,out){return out.set(x,-y*SINE+z*COSE,-(y*COSE+z*SINE));}
 // Position of an object relative to its motion origin (Sun for 'helio', parent for 'geo'), in scene units.
+let _jm={ms:NaN,v:null};
+function keplerPos(el,date,out){   // heliocentric ecliptic J2000 -> three axes
+  const R=Math.PI/180, jd=date.getTime()/DAY_MS+2440587.5, M=((el.ma+360/el.per*(jd-el.jd))%360)*R;
+  let E=M+el.e*Math.sin(M); for(let k=0;k<8;k++)E-=(E-el.e*Math.sin(E)-M)/(1-el.e*Math.cos(E));
+  const xo=el.a*(Math.cos(E)-el.e), yo=el.a*Math.sqrt(1-el.e*el.e)*Math.sin(E);
+  const cw=Math.cos(el.w*R), sw=Math.sin(el.w*R), ci=Math.cos(el.i*R), si=Math.sin(el.i*R), co=Math.cos(el.om*R), so=Math.sin(el.om*R);
+  const x1=cw*xo-sw*yo, y1=sw*xo+cw*yo;
+  return out.set((co*x1-so*ci*y1)*AU_U, si*y1*AU_U, -(so*x1+co*ci*y1)*AU_U);
+}
 function relPos(o,date,out){
-  const m=o.motion, v=m.kind==='geo'?Astronomy.GeoVector(m.eph,date,false):Astronomy.HelioVector(m.eph,date);
+  const m=o.motion;
+  if(m.kind==='kepler')return keplerPos(m.el,date,out);
+  if(m.kind==='jmoon'){if(_jm.ms!==date.getTime()){_jm.ms=date.getTime();_jm.v=Astronomy.JupiterMoons(date);}const v=_jm.v[m.eph];return eqj2three(v.x*AU_U,v.y*AU_U,v.z*AU_U,out);}
+  const v=m.kind==='geo'?Astronomy.GeoVector(m.eph,date,false):Astronomy.HelioVector(m.eph,date);
   return eqj2three(v.x*AU_U,v.y*AU_U,v.z*AU_U,out);
 }
 // Body-fixed axes (X: lon 0 on the equator, Y: lon 90E, Z: north pole) in three.js world axes, written into o.ax.
 // Earth: Greenwich apparent sidereal time + EQD->EQJ (undoes precession/nutation), accurate for any date.
 // Everything else: IAU pole + prime-meridian angle from Astronomy.RotationAxis (spin W is measured from the equator's
 // ascending node on the J2000 equator, which sits at RA = pole RA + 90 deg).
-const _bas=new THREE.Matrix4(), _negY=new THREE.Vector3();
+const _bas=new THREE.Matrix4(), _negY=new THREE.Vector3(), _lk=new THREE.Vector3();
 function orientAxes(o,date){
   const ax=o.ax;
+  if(o.phys.orient==='fixed'){ax.X.set(1,0,0);ax.Y.set(0,0,-1);ax.Z.set(0,1,0);return;}
+  if(o.phys.orient==='locked'){   // spin axis = parent's, lon 0 faces the parent
+    const p=byId[o.parent]; ax.Z.copy(p.ax.Z); _lk.copy(p.orbitPos).sub(o.orbitPos); _lk.addScaledVector(ax.Z,-_lk.dot(ax.Z));
+    if(_lk.lengthSq()>1e-12){ax.X.copy(_lk).normalize(); ax.Y.crossVectors(ax.Z,ax.X);} return;
+  }
   if(o.phys.orient==='earth'){
     const g=Astronomy.SiderealTime(date)*15*Math.PI/180, c=Math.cos(g), s=Math.sin(g);
     const rot=Astronomy.Rotation_EQD_EQJ(date), t=Astronomy.MakeTime(date);
@@ -146,6 +182,14 @@ const TEX={
   saturn:()=>canvasTex((g,w,h,r)=>{bands(g,w,h,r,['#e2d1a2','#c9b27c','#f0e3be','#bda472'],16);swirls(g,w,h,r,['#f7edcf','#a98f5c'],50,.22);},18),
   uranus:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#9ee2e8';g.fillRect(0,0,w,h);bands(g,w,h,r,['#9ee2e8','#8cd6dd','#b0ecf0'],8);swirls(g,w,h,r,['#cff6f8'],25,.18);},19),
   neptune:()=>canvasTex((g,w,h,r)=>{bands(g,w,h,r,['#3d63d6','#3556c4','#5a82ee','#2f4cb0'],12);swirls(g,w,h,r,['#8aa8ff','#1f338a'],70,.28);blob(g,w*.3,h*.58,40,22,'#1b2c78',.7);},20),
+  ceres:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#7d7a76';g.fillRect(0,0,w,h);swirls(g,w,h,r,['#5f5c59','#97938e'],60,.25);craters(g,w,h,r,260,'#4a4845');},31),
+  eris:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#e6e4df';g.fillRect(0,0,w,h);swirls(g,w,h,r,['#cfccc6','#f7f6f2'],50,.25);craters(g,w,h,r,40,'#b8b5ae');},32),
+  haumea:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#ece9e4';g.fillRect(0,0,w,h);swirls(g,w,h,r,['#d9d5ce','#fbfaf7'],40,.2);blob(g,w*.55,h*.5,70,40,'#a36a52',.8);},33),
+  makemake:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#b9805c';g.fillRect(0,0,w,h);swirls(g,w,h,r,['#8f5a3c','#d4a07a'],70,.3);craters(g,w,h,r,40,'#7a4a30');},34),
+  io:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#e8d36a';g.fillRect(0,0,w,h);swirls(g,w,h,r,['#f4ecc0','#c9a43a'],70,.3);for(let i=0;i<40;i++)blob(g,r()*w,r()*h,4+r()*14,4+r()*12,'#7a2f18',.75);},35),
+  europa:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#d9cdb8';g.fillRect(0,0,w,h);swirls(g,w,h,r,['#9a6b4a','#efe6d6'],120,.28);},36),
+  ganymede:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#8d8478';g.fillRect(0,0,w,h);for(let i=0;i<24;i++)blob(g,r()*w,r()*h,30+r()*90,20+r()*50,'#b5ad9e',.35);craters(g,w,h,r,200,'#5c564d');},37),
+  callisto:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#4f473e';g.fillRect(0,0,w,h);craters(g,w,h,r,420,'#2e2923');swirls(g,w,h,r,['#8a8174'],40,.2);},38),
   pluto:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#c4a284';g.fillRect(0,0,w,h);
     for(let i=0;i<30;i++)blob(g,r()*w,r()*h,20+r()*70,15+r()*40,'#7f5f4b',.35);
     blob(g,w*.5,h*.55,90,70,'#efe3d3',.85);blob(g,w*.43,h*.5,45,40,'#efe3d3',.85);blob(g,w*.57,h*.5,45,40,'#efe3d3',.85);craters(g,w,h,r,50,'#5a4535');},21)
@@ -394,7 +438,7 @@ function renderInfo(id){
     const rows=[['Mean radius',nf(b.phys.r,1)+' km'],['Diameter',nf(b.phys.r*2,0)+' km'],['Width vs Earth',sig(ratio)+'×'],['Volume vs Earth',(ratio**3>=1000?nf(ratio**3,0):sig(ratio**3))+'×']];
     if(b.motion.kind!=='fixed'){
       const from=par?par.name:'Sun';
-      rows.push(['Distance from '+from,par?fmtKm(b.motion.a):fmtKm(b.motion.a)+' ('+nf(b.motion.a/AU,2)+' AU)']);
+      rows.push([par?'Distance from '+from:'Mean distance from Sun',par?fmtKm(b.motion.a):fmtKm(b.motion.a)+' ('+nf(b.motion.a/AU,2)+' AU)']);
       rows.push(['Light from '+from,fmtTime(b.motion.a/C_KMS)]);
       rows.push(['Orbital period',fmtPeriod(b.motion.P)+(par?' (around '+par.name+')':'')]);
     }
@@ -626,7 +670,7 @@ function frame(now){
     b.orient.quaternion.setFromRotationMatrix(_bas);
   });
   OBJECTS.forEach(b=>{   // a moon's path is relative to its parent: rebuild it as time moves on
-    if(b.parent&&b.state.trail&&S.orbits&&e<1&&Math.abs(S.ms-b.orbMs)>.3*b.motion.P*DAY_MS&&now-b.orbReal>150){
+    if(b.parent&&b.state.trail&&S.orbits&&e<1&&S.focusPos.distanceTo(byId[b.parent].pos)<b.motion.a*KM*60&&Math.abs(S.ms-b.orbMs)>.3*b.motion.P*DAY_MS&&now-b.orbReal>150){
       fillOrbit(b,S.ms-b.motion.P*DAY_MS/2);b.orbMs=S.ms;b.orbReal=now;}
   });
   OBJECTS.forEach(b=>{if(!b.guides)return;   // same Sun direction the light uses, so the border always matches the shading
