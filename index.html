@@ -10,6 +10,7 @@
 <div id="stage"></div>
 <div id="labels"></div>
 
+<button id="panelToggle" aria-label="Toggle sidebar"><svg viewBox="0 0 16 16"><path d="M10 3L5 8l5 5"/></svg></button>
 <aside id="panel">
   <h1>Solar System Scale Explorer<small>Drag to orbit · scroll to zoom</small></h1>
   <div class="seg" id="modes">
@@ -40,11 +41,19 @@
         <option value="100">100 days / s</option>
       </select>
     </label>
-    <label>Earth axis &amp; equator <input type="checkbox" id="chkAxis" checked></label>
+    <label>View frame
+      <select id="frameSel">
+        <option value="sun" selected>Sun-locked</option>
+        <option value="inertial">Inertial (ecliptic)</option>
+        <option value="body">Body equatorial</option>
+      </select>
+    </label>
+    <label>Axis &amp; equator guides <input type="checkbox" id="chkAxis" checked></label>
     <label>Day/night border <input type="checkbox" id="chkTerm" checked></label>
     <label>Orbit lines <input type="checkbox" id="chkOrb" checked></label>
     <label>Labels <input type="checkbox" id="chkLbl" checked></label>
   </div>
+  <div class="credits">Textures: <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> (CC BY 4.0) · Earth: NASA Blue Marble</div>
 </aside>
 
 <section id="info"></section>

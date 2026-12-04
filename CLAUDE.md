@@ -17,19 +17,23 @@ Static site, no bundler. three.js r128 and OrbitControls are vendored as classic
   OrbitControls min/max distance after it ends. Special ids: `whole`, `earthmoon`.
 - **Labels** are HTML elements projected each frame (`updateLabels`) with greedy collision hiding.
 - **Time & positions:** `S.ms` is the simulation clock (UTC ms, clamped to 1700-2200). Positions come from
-  `vendor/astronomy.browser.min.js` (astronomy-engine, MIT): `helioPos` / `geoMoonPos` return EQJ vectors rotated to the
+  `vendor/astronomy.browser.min.js` (astronomy-engine, MIT): `relPos` (helio or geo, per `motion.kind`) returns EQJ vectors rotated to the
   ecliptic and then to three.js axes `(x, z_ecl, -y_ecl)` (`eqj2three`). Orbit lines are sampled from the ephemeris
-  (planets: once, one period from load time; Moon: geocentric, rebuilt when the date moves >8 days). Pluto is slow to
+  (planets: once, one period from load time; moons: relative to the parent, rebuilt when the date moves >0.3 periods). Pluto is slow to
   sample (~1.7 ms/call), hence 160 samples. "Time speed" is in days per real second; the date UI (slider = position in the
   year, season jump buttons, date input) pauses time when used.
-- **Earth orientation:** `earthAxes(date)` builds body-fixed axes (X lon 0, Y lon 90E, Z north) from sidereal time and
-  `Rotation_EQD_EQJ`, so axis tilt/precession and spin are real for any date. They are applied as a basis matrix to the
-  Earth `tilt` group (`b.tiltG`) every frame; sphere UVs need local +x = lon 0, +y = north, +z = lon 90W, hence
-  `makeBasis(X, Z, -Y)`. Other planets still use a fixed `tilt` and an arbitrary `spin`.
-  Verified: subsolar latitude +-23.44 deg at the solstices, 0 at equinoxes, subsolar longitude ~0 at 12:00 UTC.
-- **Earth guides** (`buildEarthGuides`): axis (red north / blue south), equator, tropics, polar circles, prime meridian
-  are children of the Earth tilt group; the dashed orbit-plane normal is fixed in space. Toggle: `S.guides`.
-  The Earth info card has live season rows (`liveHTML`) and "View from the Sun" / "Side-on" camera presets.
+- **Object registry:** every object is one `OBJECTS` entry (category star|planet|moon|manmade|unknown, `phys`, `motion`, `look`,
+  `features`, `state`; schema documented above the array). `state.visible/trail` are user toggles (sidebar, persisted in localStorage
+  key `sse.v1`) and are honoured by rendering, labels, picking and orbit lines. Parents must precede children in the array.
+- **Orientation:** `orientAxes(o,date)` fills `o.ax` (X lon 0, Y lon 90E, Z north) for every object: Earth from sidereal time +
+  `Rotation_EQD_EQJ` (precise), others from `Astronomy.RotationAxis` (IAU). Applied as basis `makeBasis(X,Z,-Y)` to `o.orient`
+  (sphere UVs need local +x = lon 0, +y = north, +z = lon 90W). Rotation only advances with the simulated date.
+- **View frame:** all data is ecliptic. `S.frame` = `sun` (default; focus object's Sun direction held at screen +X, so the axis sways over
+  a year) | `inertial` | `body` (spin axis vertical). `frameQ` rotates `root` and `stars`; `root.position = -Q*focusPos`. Lineup mode and
+  Sun/whole focus use no frame. Label projection and camera presets must convert world->view with `root.quaternion`.
+- **Guides** (`buildGuides`, `features.guides`): axis, equator, tropics, polar circles, prime meridian and day/night border on every
+  non-star body (tropics from the real axis tilt); twilight belt only with `features.twilight`; seasons card/presets with `features.seasons` (Earth).
+  Toggles: `S.guides`, `S.term`.
 - **Textures** are procedural canvas textures (`TEX`) for everything except Earth, which uses NASA Blue Marble (public
   domain, Wikimedia Commons "Whole world - land and oceans.jpg", 3840x1920) embedded as a base64 data URI in
   `textures/earth-texture.js`. A data URI (not a .jpg file) because Chrome blocks `file://` images as WebGL textures
