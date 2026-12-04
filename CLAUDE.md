@@ -16,7 +16,8 @@ Static site, no bundler. three.js r128 and OrbitControls are vendored as classic
   relative sizes: `relayout()` fills `b.linePos` and `S.box`; `b.layPos` eases toward it; `S.blend` eases between `b.orbitPos` and `b.layPos`.
 - **Focus:** `focusOn(id)` starts a tween (log-space camera distance + focus position); `applyLimits()` sets
   OrbitControls min/max distance after it ends. Special ids: `whole`, `earthmoon`.
-- **Labels** are HTML elements projected each frame (`updateLabels`) with greedy collision hiding.
+- **Labels** are HTML elements projected each frame (`updateLabels`) with greedy collision hiding (text only: every object always keeps its
+  dot, however tiny). Dot colour by category: star yellow, planet white, moon green, manmade red, unknown purple (`.lbl.cat-*` in the CSS).
 - **Time & positions:** `S.ms` is the simulation clock (UTC ms, clamped to 1700-2200). Positions come from
   `vendor/astronomy.browser.min.js` (astronomy-engine, MIT): `relPos` (helio or geo, per `motion.kind`) returns EQJ vectors rotated to the
   ecliptic and then to three.js axes `(x, z_ecl, -y_ecl)` (`eqj2three`). Orbit lines are sampled from the ephemeris
@@ -37,6 +38,12 @@ Static site, no bundler. three.js r128 and OrbitControls are vendored as classic
 - **Guides** (`buildGuides`, `features.guides`): axis, equator, tropics, polar circles, prime meridian and day/night border on every
   non-star body (tropics from the real axis tilt); twilight belt only with `features.twilight`; seasons card/presets with `features.seasons` (Earth).
   Toggles: `S.guides`, `S.term`.
+- **Spin limiter** (`limitSpin`): rotation follows the simulated date, so the displayed spin (`o.axv`, used for the basis) chases the true angle
+  (`o.ax`, used for readouts) at no more than `SPIN_CAP` deg per real second; at slow speeds / paused it equals the true angle.
+- **Manmade** (`motion.kind 'tle'`): SGP4 via `vendor/satellite.min.js` from the dated TLE snapshot `data/tle.js` (ISS, Hubble, Tiangong); hidden
+  (`o.stale`) when the date is >45 days from the TLE epoch. Drawn as a small 3D marker (`look.model 'sat'`) at real size, hence camera near = 1e-5.
+- **Zoom toward the hovered object:** wheel-zooming in over another object calls `retarget(id)` (focus glides, camera distance kept via `tween.keepDist`);
+  `pickNear` uses the projected label positions. Hover highlights the label.
 - **Textures** are procedural canvas textures (`TEX`) for everything except Earth, which uses NASA Blue Marble (public
   domain, Wikimedia Commons "Whole world - land and oceans.jpg", 3840x1920) embedded as a base64 data URI in
   `textures/earth-texture.js`. A data URI (not a .jpg file) because Chrome blocks `file://` images as WebGL textures
