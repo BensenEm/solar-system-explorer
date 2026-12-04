@@ -12,7 +12,8 @@ Static site, no bundler. three.js r128 and OrbitControls are vendored as classic
     computed in double precision on the CPU.
   - Stars follow the camera (`stars.position.copy(camera.position)`).
   - Orbit lines are hidden when the camera is very close to avoid float32 wobble in their vertices.
-- **Modes:** `S.mode` = `'true'` | `'line'`. `S.blend` eases between `b.orbitPos` and `b.linePos` (lineup layout).
+- **Layouts:** `S.mode` = `'true'` | `'line'` | `'grid'`. Line/grid place the *visible* objects (sidebar toggles pick the set) side by side at true
+  relative sizes: `relayout()` fills `b.linePos` and `S.box`; `b.layPos` eases toward it; `S.blend` eases between `b.orbitPos` and `b.layPos`.
 - **Focus:** `focusOn(id)` starts a tween (log-space camera distance + focus position); `applyLimits()` sets
   OrbitControls min/max distance after it ends. Special ids: `whole`, `earthmoon`.
 - **Labels** are HTML elements projected each frame (`updateLabels`) with greedy collision hiding.

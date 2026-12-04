@@ -21,9 +21,9 @@ Frames: `inertial` (ecliptic), `sun-locked` (co-rotating with the focus-Sun line
 - [x] Per object: hide completely, show/hide trajectory. Global + per-category "all" switches, individual overrides.
 - [x] Hidden objects drop out of labels, picking, collision logic (focusing a hidden object re-shows it). Persisted in localStorage (URL hash still open).
 
-## Phase 2: Layouts / side-by-side
-- [ ] Generalise `line` mode into layout providers (orbit, line, grid) applied to a selected set of objects.
-- [ ] Optional true-size vs uniform-size comparison.
+## Phase 2: Layouts / side-by-side  [done]
+- [x] `line` mode generalised into layouts (true / line / grid) applied to the visible set; hiding objects in the sidebar chooses what is compared.
+- [ ] Optional true-size vs uniform-size comparison (not done: touches labels, focus distances, guides).
 
 ## Phase 3: Reference frame  [done]
 - [x] Frame matrix on root + stars, UI switch, presets ("View from the Sun", "Side-on") become frame + camera presets.

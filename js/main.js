@@ -155,7 +155,7 @@ const TEX={
 const meshes=[];   // pickable spheres
 const MAXANISO=renderer.capabilities.getMaxAnisotropy();
 OBJECTS.forEach(b=>{
-  b.pos=new THREE.Vector3(); b.orbitPos=new THREE.Vector3(); b.linePos=new THREE.Vector3(); b.world=new THREE.Vector3(); b.sx=0;b.sy=0;b.px=0;b.vis=false;
+  b.pos=new THREE.Vector3(); b.orbitPos=new THREE.Vector3(); b.linePos=new THREE.Vector3(); b.layPos=new THREE.Vector3(); b.world=new THREE.Vector3(); b.sx=0;b.sy=0;b.px=0;b.vis=false;
   b.ax={X:new THREE.Vector3(),Y:new THREE.Vector3(),Z:new THREE.Vector3()};
   const g=new THREE.Group(), tilt=new THREE.Group();   // tilt group: oriented every frame from orientAxes (axis + spin)
   g.add(tilt);
@@ -277,18 +277,30 @@ const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferA
 const stars=new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:1.4,sizeAttenuation:false,transparent:true,opacity:.8,depthWrite:false}));
 stars.frustumCulled=false; scene.add(stars);
 
-/* ---------- lineup layout (true relative sizes, side by side) ---------- */
-const S={mode:'true',blend:0,ms:START_MS,speed:5,guides:true,term:true,focusId:'whole',focusPos:new THREE.Vector3(),tween:null,frame:'sun',frameQ:new THREE.Quaternion(),frameFrom:new THREE.Quaternion(),frameT:1,lineEdge:0,orbits:true,labels:true};
-(function(){
-  let edge=0;
-  OBJECTS.forEach((b,i)=>{
-    const eff=b.look.rings?b.phys.r*KM*2.45:b.phys.r*KM;
-    if(i===0){b.linePos.set(0,0,0);edge=eff;return;}
-    const gap=b.parent?40:120;
-    b.linePos.set(edge+gap+eff,0,0); edge+=gap+2*eff;
+/* ---------- layouts ----------
+   'true' = real orbit positions. 'line' / 'grid' = the *visible* objects side by side at true relative sizes (spacing is arbitrary),
+   so hiding objects in the sidebar chooses what gets compared. relayout() recomputes each object's target (linePos);
+   layPos eases toward it every frame, so toggling visibility or switching layout animates. */
+const S={mode:'true',blend:0,ms:START_MS,speed:5,guides:true,term:true,focusId:'whole',focusPos:new THREE.Vector3(),tween:null,frame:'sun',frameQ:new THREE.Quaternion(),frameFrom:new THREE.Quaternion(),frameT:1,box:{cx:0,cy:0,w:1,h:1},orbits:true,labels:true};
+function relayout(){
+  const list=OBJECTS.filter(o=>o.state.visible); if(!list.length)return;
+  const eff=o=>o.look.rings?o.phys.r*KM*2.45:o.phys.r*KM, gap=o=>o.parent?40:120, ROWGAP=120;
+  const limit=S.mode==='grid'?Math.max(2*Math.max(...list.map(eff)),Math.sqrt(list.reduce((t,o)=>t+(2*eff(o))**2,0)*2.6)):Infinity;
+  const rowsL=[]; let row=null;
+  list.forEach(o=>{
+    const w=2*eff(o);
+    if(!row||(row.items.length&&row.w+gap(o)+w>limit)){row={items:[],w:0,h:0};rowsL.push(row);}
+    row.w+=(row.items.length?gap(o):0)+w; row.h=Math.max(row.h,w); row.items.push(o);
   });
-  S.lineEdge=edge;S.lineMin=-OBJECTS[0].phys.r*KM;S.lineLen=edge-S.lineMin;
-})();
+  const W=Math.max(...rowsL.map(r=>r.w)); let top=0;
+  rowsL.forEach(r=>{
+    let x=(W-r.w)/2; const yc=top-r.h/2;
+    r.items.forEach((o,k)=>{if(k)x+=gap(o); o.linePos.set(x+eff(o),yc,0); x+=2*eff(o);
+      if(!o.layInit){o.layPos.copy(o.linePos);o.layInit=true;}});   // first appearance snaps, later changes ease
+    top-=r.h+ROWGAP;
+  });
+  const H=-top-ROWGAP; S.box.cx=W/2; S.box.cy=-H/2; S.box.w=W; S.box.h=H;
+}
 
 /* ---------- formatting helpers ---------- */
 const nf=(n,d=0)=>n.toLocaleString('en-US',{maximumFractionDigits:d});
@@ -357,7 +369,7 @@ function syncList(){
     r.el.classList.toggle('hid',!r.o.state.visible);});
   groups.forEach(g=>{const n=g.objs.length,v=g.objs.filter(o=>o.state.visible).length,t=g.objs.filter(o=>o.state.trail).length;
     triState(g.vis,v,n);triState(g.trl,t,n);g.count.textContent=v+'/'+n;});
-  persist();
+  relayout(); persist();
 }
 function markActive(){listEl.querySelectorAll('.row').forEach(c=>c.classList.toggle('on',c.dataset.id===S.focusId));
   OBJECTS.forEach(b=>b.el.classList.toggle('focus',b.id===S.focusId));}
@@ -374,9 +386,9 @@ function renderInfo(id){
     const sunD=2*byId.sun.phys.r, nep=byId.neptune.motion.a/sunD;
     html='<h2>Solar system</h2><p>'+(S.mode==='true'
       ?'Everything here is true to scale: sizes <i>and</i> distances. The Sun is 109 Earth-widths across, yet Neptune orbits about '+nf(nep,0)+' Sun-widths away — which is why the planets are invisible from out here. Zoom in on a dot (or pick one on the left) to find it.'
-      :'Sun, planets and Moon in a row with their true relative sizes (spacing between them is arbitrary). Scroll to zoom along the line, or pick a body on the left.')+'</p>';
+      :'The visible objects '+(S.mode==='grid'?'in a grid':'in a row')+' with their true relative sizes (spacing between them is arbitrary). Hide objects in the list on the left to compare just a few; scroll to zoom, or pick a body.')+'</p>';
   }else if(id==='earthmoon'){
-    html='<h2>Earth &amp; Moon</h2><p>The Moon is 384,400 km away — about 30 Earth-widths — and 27% of Earth\'s width. '+(S.mode==='true'?'Orbit shown is the true distance.':'In lineup mode the gap is shortened.')+'</p>';
+    html='<h2>Earth &amp; Moon</h2><p>The Moon is 384,400 km away — about 30 Earth-widths — and 27% of Earth\'s width. '+(S.mode==='true'?'Orbit shown is the true distance.':'In the side-by-side layouts the gap is shortened.')+'</p>';
   }else{
     const b=byId[id], ratio=b.phys.r/EARTH_R, par=b.parent&&byId[b.parent];
     const rows=[['Mean radius',nf(b.phys.r,1)+' km'],['Diameter',nf(b.phys.r*2,0)+' km'],['Width vs Earth',sig(ratio)+'×'],['Volume vs Earth',(ratio**3>=1000?nf(ratio**3,0):sig(ratio**3))+'×']];
@@ -482,12 +494,12 @@ OBJECTS.forEach(b=>{
 const tmpA=new THREE.Vector3(), tmpB=new THREE.Vector3(), tmpC=new THREE.Vector3(), tgt=new THREE.Vector3(), fwd=new THREE.Vector3(), prj=new THREE.Vector3();
 function fovTan(){return Math.tan(camera.fov*Math.PI/360);}
 function defaultDist(id){
-  if(id==='whole')return S.mode==='true'?1.1e7:S.lineLen/(2*fovTan()*Math.max(camera.aspect,.6))*1.35;
+  if(id==='whole')return S.mode==='true'?1.1e7:Math.max(S.box.w/Math.max(camera.aspect,.6),S.box.h)/(2*fovTan())*1.35;
   if(id==='earthmoon')return S.mode==='true'?1000:150;
   const b=byId[id];return b.phys.r*KM*b.look.view;
 }
 function target(id,e,out){
-  if(id==='whole')return out.set((S.lineEdge+S.lineMin)/2*e,0,0);
+  if(id==='whole')return out.set(S.box.cx*e,S.box.cy*e,0);
   if(id==='earthmoon'){out.copy(byId.earth.pos);return out.addScaledVector(tmpB.subVectors(byId.moon.pos,byId.earth.pos),.5*e);}
   return out.copy(byId[id].pos);
 }
@@ -528,7 +540,7 @@ function focusOn(id){
   hideHint();
 }
 function setMode(m){
-  S.mode=m;
+  S.mode=m; relayout();
   document.querySelectorAll('#modes button').forEach(x=>x.classList.toggle('on',x.dataset.m===m));
   focusOn(S.focusId);
 }
@@ -597,7 +609,7 @@ function frame(now){
   const dt=Math.min(.1,(now-last)/1000);last=now;
   S.ms=Math.min(MAX_MS,Math.max(MIN_MS,S.ms+dt*S.speed*DAY_MS));
   const date=new Date(S.ms);
-  const bt=S.mode==='line'?1:0; S.blend+=(bt-S.blend)*Math.min(1,dt*3); if(Math.abs(bt-S.blend)<5e-4)S.blend=bt;
+  const bt=S.mode!=='true'?1:0; S.blend+=(bt-S.blend)*Math.min(1,dt*3); if(Math.abs(bt-S.blend)<5e-4)S.blend=bt;
   const e=S.blend*S.blend*(3-2*S.blend);
 
   OBJECTS.forEach(b=>{
@@ -605,7 +617,8 @@ function frame(now){
       relPos(b,date,b.orbitPos);
       if(b.parent)b.orbitPos.add(byId[b.parent].orbitPos);
     }
-    b.pos.lerpVectors(b.orbitPos,b.linePos,e);
+    b.layPos.lerp(b.linePos,Math.min(1,dt*5));
+    b.pos.lerpVectors(b.orbitPos,b.layPos,e);
     b.group.position.copy(b.pos);
     b.group.visible=b.state.visible;
     orientAxes(b,date);
