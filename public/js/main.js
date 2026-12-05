@@ -763,7 +763,7 @@ function addRow(parent,e){
   parent.appendChild(row);
 }
 function addHeader(parent,label,cls){
-  const h=document.createElement('div');h.className='cat-h '+cls+(fixed?' all':'');
+  const h=document.createElement('div');h.className='cat-h '+cls;
   const fold=document.createElement('button');fold.className='fold';fold.innerHTML=ICON.fold+'<span class="nm">'+label+'</span><span class="sb"></span>';
   const g={el:h,count:fold.querySelector('.sb'),vis:tgBtn('vis','Show / hide all'),trl:tgBtn('trl','Show / hide all trajectories')};
   h.append(fold,g.vis,g.trl);parent.appendChild(h);return {g,fold};
