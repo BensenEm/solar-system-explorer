@@ -720,7 +720,7 @@ const sysMoons=s=>OBJECTS.filter(o=>o.parent===s.parent&&o.category==='moon'&&o.
 const effR=o=>o.look.rings?o.phys.r*KM*2.45:o.phys.r*KM;   // layout half-size (Saturn includes its rings)
 const S={mode:'true',blend:0,ms:START_MS,speed:5,guides:false,term:false,focusId:'whole',focusPos:new THREE.Vector3(),tween:null,frame:'sun',frameQ:new THREE.Quaternion(),frameFrom:new THREE.Quaternion(),frameT:1,box:{cx:0,cy:0,w:1,h:1},orbits:true,labels:true,constId:null,starSel:-1,look:null,lbl:null};
 function relayout(){
-  const list=OBJECTS.filter(o=>o.state.visible&&o.motion.kind!=='sky'); if(!list.length)return;
+  const list=OBJECTS.filter(o=>o.state.visible); if(!list.length)return;
   const eff=effR, gap=o=>o.parent?40:120, ROWGAP=120;
   const limit=S.mode==='grid'?Math.max(2*Math.max(...list.map(eff)),Math.sqrt(list.reduce((t,o)=>t+(2*eff(o))**2,0)*2.6)):Infinity;
   const rowsL=[]; let row=null;
@@ -1091,7 +1091,7 @@ const fadeEl=document.createElement('div'); fadeEl.className='cutfade'; document
 const isSkyStar=id=>{const o=byId[id];return !!o&&o.motion.kind==='sky';};
 function focusOn(id){
   // between the solar system and a star (or between two stars) the camera does not travel: the view fades out and back in at the new place
-  if(isSkyStar(id)!==isSkyStar(S.focusId)||(isSkyStar(id)&&id!==S.focusId)){
+  if(S.mode==='true'&&(isSkyStar(id)!==isSkyStar(S.focusId)||(isSkyStar(id)&&id!==S.focusId))){
     if(S.cutting)return; S.cutting=true; fadeEl.style.opacity=1; hideHint();
     setTimeout(()=>{S.cutting=false;doFocus(id,true);fadeEl.style.opacity=0;},380); return;
   }
@@ -1099,7 +1099,6 @@ function focusOn(id){
 }
 function doFocus(id,cut){  {const ph=sysById[id]?byId[sysById[id].parent]:byId[id]; if(ph)ensurePhoto(ph);}
   if(byId[id]&&!byId[id].state.visible){byId[id].state.visible=true;syncList();}
-  if(isSkyStar(id)&&S.mode!=='true'){S.mode='true';relayout();document.querySelectorAll('#modes button').forEach(x=>x.classList.toggle('on',x.dataset.m==='true'));}   // stars exist only in the true-scale view
   S.focusId=id; frameRestart(); markActive(); renderInfo(id);
   if(cut){   // jump: no tween; a star is seen from the Sun's side (its sky direction ahead of the camera), anything else from the default angle
     S.tween=null; frameTarget(_q2); S.frameQ.copy(_q2); S.frameT=1;
@@ -1112,9 +1111,12 @@ function doFocus(id,cut){  {const ph=sysById[id]?byId[sysById[id].parent]:byId[i
   hideHint();
 }
 function setMode(m){
-  S.mode=m; relayout();
-  document.querySelectorAll('#modes button').forEach(x=>x.classList.toggle('on',x.dataset.m===m));
-  focusOn(S.focusId);
+  const apply=()=>{S.mode=m; relayout(); document.querySelectorAll('#modes button').forEach(x=>x.classList.toggle('on',x.dataset.m===m));};
+  if(isSkyStar(S.focusId)&&m!=='true'){   // leaving a star close-up for the side-by-side views: cut (the star's far-away position is not part of the layout)
+    if(S.cutting)return; S.cutting=true; fadeEl.style.opacity=1;
+    setTimeout(()=>{S.cutting=false;apply();S.focusId='whole';doFocus('whole',true);fadeEl.style.opacity=0;},380); return;
+  }
+  apply(); focusOn(S.focusId);
 }
 document.querySelectorAll('#modes button').forEach(x=>x.addEventListener('click',()=>setMode(x.dataset.m)));
 const frameSel=document.getElementById('frameSel');
@@ -1223,7 +1225,7 @@ function frame(now){
   const bt=S.mode!=='true'?1:0; S.blend+=(bt-S.blend)*Math.min(1,dt*3); if(Math.abs(bt-S.blend)<5e-4)S.blend=bt;
   const e=S.blend*S.blend*(3-2*S.blend);
 
-  const fo=byId[S.focusId], starMode=!!fo&&fo.motion.kind==='sky';   // close-up of a star: everything else is out of the picture
+  const fo=byId[S.focusId], starMode=S.mode==='true'&&!!fo&&fo.motion.kind==='sky';   // close-up of a star: everything else is out of the picture
   OBJECTS.forEach(b=>{
     if(b.motion.kind!=='fixed'){
       relPos(b,date,b.orbitPos);
@@ -1234,7 +1236,7 @@ function frame(now){
     b.group.position.copy(b.pos);
     b.stale=(b.motion.kind==='tle'&&Math.abs(S.ms-b.motion.epochMs)>45*DAY_MS)   // TLEs are only good for a few weeks
       ||(b.motion.maxAU>0&&b.orbitPos.length()/(AU*KM)>b.motion.maxAU)             // hyperbolic visitors are only drawn near the Sun
-      ||(b.motion.kind==='sky'?S.focusId!==b.id:starMode);                          // sky stars only while focused; in a star close-up nothing else
+      ||(b.motion.kind==='sky'?S.mode==='true'&&S.focusId!==b.id:starMode);        // true scale: sky stars only while focused, and in a star close-up nothing else; in line/grid they are ordinary objects
     b.group.visible=b.state.visible&&!b.stale;
     orientAxes(b,date); limitSpin(b,date,dt);
     _bas.makeBasis(b.axv.X,b.axv.Z,_negY.copy(b.axv.Y).negate());   // sphere UVs: local +x = lon 0, +y = north, +z = lon 90W
@@ -1307,6 +1309,8 @@ applyLimits(); syncList(); markActive(); renderInfo('whole');
 requestAnimationFrame(frame);
 // deep link from the object pages: /#focus=<id>
 {const m=/^#focus=([\w-]+)$/.exec(location.hash); if(m&&(byId[m[1]]||sysById[m[1]]))focusOn(m[1]);}
+// /#mode=line|grid starts in a side-by-side view
+{const m=/^#mode=(line|grid)$/.exec(location.hash); if(m)setMode(m[1]);}
 // /#const=<id> selects a constellation (e.g. Ori)
 {const m=/^#const=(\w+)$/.exec(location.hash); if(m&&constById[m[1]])selectConst(m[1]);}
 })();
