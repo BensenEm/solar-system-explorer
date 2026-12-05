@@ -39,6 +39,9 @@ const jmoon=(id,name,r,a,P,col,note)=>mk(id,name,'moon',{parent:'jupiter',note,p
 // (at the simulation limits 1700 / 2200 it would be ~1000+ AU away); its orbit line is an open curve sampled in the hyperbolic anomaly.
 const interstellar=(id,name,r,el,col,view,note)=>mk(id,name,'unknown',{subtype:'Interstellar object',note,phys:{r,orient:'fixed'},
   motion:{kind:'kepler',el,a:el.q/(el.e-1)*AU,P:0,open:true,maxAU:150,n:160},look:{tex:id,col,view,shape:[1,.15,.15]},features:{}});
+// Saturn moons: no ephemeris in astronomy-engine, so osculating elements from JPL Horizons (epoch JD 2461200.5, referred to Saturn's equator, ICRF) plus the J2 secular precession of node and periapsis.
+const smoon=(id,name,r,el,col,view,note,sub)=>mk(id,name,'moon',{parent:'saturn',subtype:sub,note,phys:{r,orient:'locked'},
+  motion:{kind:'satmoon',el,a:el.a,P:el.per,n:120},look:{tex:id,col,view},features:{guides:true}});
 const OBJECTS=[
   mk('sun','Sun','star',{note:"Holds about 99.8% of all the mass in the solar system.",
     phys:{r:695700,orient:'iau'},motion:{kind:'fixed',eph:'Sun',a:0,P:0},look:{col:'#fff0e0',view:3,star:{teff:5772,mass:1,prot:25.4}},features:{}}),
@@ -60,6 +63,14 @@ const OBJECTS=[
   jmoon('ganymede','Ganymede',2634.1,1070412,7.155,'#8d8478',"The largest moon in the solar system — bigger than Mercury."),
   jmoon('callisto','Callisto',2410.3,1882709,16.689,'#6a6157',"A heavily cratered, ancient surface that has barely changed in billions of years."),
   planet('saturn','Saturn',58232,1433.53,10759.22,'saturn','#e0cf9f',7,"Its bright rings reach about 2.4 planet-radii out from the center.",{look:{tex:'saturn',col:'#e0cf9f',view:7,rings:true}}),
+  smoon('mimas','Mimas',198.2,{a:186002.3983,e:0.01689924478,i:1.578365611,om:242.6326915,w:208.1245306,ma:174.7819605,per:0.947208},'#b9b5ae',5,"Its giant Herschel crater makes it look like the Death Star."),
+  smoon('enceladus','Enceladus',252.1,{a:238413.3056,e:0.003962073,i:0.007283973,om:246.282994,w:289.0000319,ma:254.5054888,per:1.374563},'#f2f6fa',5,"Geysers of water ice spray from its south pole, feeding Saturn's E ring."),
+  smoon('tethys','Tethys',531.1,{a:294972.0469,e:0.001180451,i:1.091607997,om:149.5871089,w:279.8856352,ma:4.671123911,per:1.891799},'#d8d6d2',5,"An icy moon almost split in two by a 2,000 km long canyon."),
+  smoon('dione','Dione',561.4,{a:377644.7353,e:0.001631425,i:0.02856405614,om:204.4221272,w:96.23021455,ma:191.8237722,per:2.740324},'#cfcdc8',5,"A bright ice moon with long cliffs, a possible ocean below its crust."),
+  smoon('rhea','Rhea',763.8,{a:527267.6483,e:0.001431242,i:0.3057627428,om:87.17745245,w:116.7826857,ma:335.4703312,per:4.520770},'#c3c0ba',5,"Saturn's second-largest moon, a heavily cratered ball of ice."),
+  smoon('titan','Titan',2574.7,{a:1221970.753,e:0.02881986633,i:0.4029127364,om:250.8589757,w:326.8761144,ma:341.8327956,per:15.9487},'#d99a4a',5,"The only moon with a thick atmosphere, and lakes of liquid methane on its surface."),
+  smoon('hyperion','Hyperion',135,{a:1484889.332,e:0.09595198755,i:0.9983418664,om:220.0035959,w:254.1497787,ma:112.7298211,per:21.36628},'#b59a80',5,"A sponge-like, tumbling moon with a chaotic rotation (drawn here as a sphere and locked to Saturn)."),
+  smoon('iapetus','Iapetus',734.5,{a:3558378.345,e:0.02908873483,i:15.80085508,om:253.1178809,w:349.2467937,ma:103.7386574,per:79.2593},'#a8956f',5,"Two-faced: one hemisphere is coal-dark, the other bright as snow. A ridge circles its equator."),
   planet('uranus','Uranus',25362,2872.46,30688.5,'uranus','#9be3ea',4.5,"Tilted almost 98°, so it rolls around the Sun on its side."),
   planet('neptune','Neptune',24622,4495.06,60182,'neptune','#4a6fe0',4.5,"The most distant planet; sunlight takes over four hours to reach it."),
   planet('pluto','Pluto',1188.3,5906.38,90560,'pluto','#cfb298',5,"A dwarf planet: about 19% of Earth's width, and smaller than our Moon.",{subtype:'Dwarf planet'}),
@@ -113,7 +124,18 @@ function keplerPos(el,date,out){
   let E=M+el.e*Math.sin(M); for(let k=0;k<8;k++)E-=(E-el.e*Math.sin(E)-M)/(1-el.e*Math.cos(E));
   return orbitToScene(el,el.a*(Math.cos(E)-el.e),el.a*Math.sqrt(1-el.e*el.e)*Math.sin(E),out);
 }
-function relPos(o,date,out){
+// Saturn moons: Kepler orbit in Saturn's equatorial frame (X = ascending node of the equator on the J2000 equator, Z = pole), node and periapsis drifting by J2 (R/p)^2.
+const SAT_R=60268, SAT_J2=16290.7e-6, _sq=new THREE.Vector3();
+function satMoonPos(el,date,out){
+  const R=Math.PI/180, dt=date.getTime()/DAY_MS+2440587.5-2461200.5, n=2*Math.PI/el.per, p=el.a*(1-el.e*el.e), k=SAT_J2*(SAT_R/p)*(SAT_R/p), ci=Math.cos(el.i*R);
+  const om=(el.om+(-1.5*n*k*ci*dt)/R)*R, w=(el.w+(0.75*n*k*(5*ci*ci-1)*dt)/R)*R, M=(el.ma*R+n*dt)%(2*Math.PI);
+  let E=M+el.e*Math.sin(M); for(let j=0;j<8;j++)E-=(E-el.e*Math.sin(E)-M)/(1-el.e*Math.cos(E));
+  const xo=el.a*(Math.cos(E)-el.e), yo=el.a*Math.sqrt(1-el.e*el.e)*Math.sin(E), cw=Math.cos(w), sw=Math.sin(w), co=Math.cos(om), so=Math.sin(om), si=Math.sin(el.i*R);
+  const x1=cw*xo-sw*yo, y1=sw*xo+cw*yo, X=co*x1-so*ci*y1, Y=so*x1+co*ci*y1, Z=si*y1;   // Saturn-equatorial frame, km
+  const r=Astronomy.RotationAxis('Saturn',date), N=r.north, a0=r.ra*15*R+Math.PI/2, qx=Math.cos(a0), qy=Math.sin(a0);   // Q = node direction in EQJ, Y' = N x Q
+  const yx=N.y*0-N.z*qy, yy=N.z*qx-N.x*0, yz=N.x*qy-N.y*qx, s=KM;
+  return eqj2three((X*qx+Y*yx+Z*N.x)*s,(X*qy+Y*yy+Z*N.y)*s,(X*0+Y*yz+Z*N.z)*s,out);
+}function relPos(o,date,out){
   const m=o.motion;
   if(m.kind==='kepler')return keplerPos(m.el,date,out);
   if(m.kind==='tle'){   // SGP4 gives TEME km (~equator of date): rotate to J2000, then to scene axes. Keeps the last value if propagation fails.
@@ -121,6 +143,7 @@ function relPos(o,date,out){
     const j=Astronomy.RotateVector(Astronomy.Rotation_EQD_EQJ(date),new Astronomy.Vector(r.position.x/AU,r.position.y/AU,r.position.z/AU,Astronomy.MakeTime(date)));
     return eqj2three(j.x*AU_U,j.y*AU_U,j.z*AU_U,out);
   }
+  if(m.kind==='satmoon')return satMoonPos(m.el,date,out);
   if(m.kind==='jmoon'){if(_jm.ms!==date.getTime()){_jm.ms=date.getTime();_jm.v=Astronomy.JupiterMoons(date);}const v=_jm.v[m.eph];return eqj2three(v.x*AU_U,v.y*AU_U,v.z*AU_U,out);}
   const v=m.kind==='geo'?Astronomy.GeoVector(m.eph,date,false):Astronomy.HelioVector(m.eph,date);
   return eqj2three(v.x*AU_U,v.y*AU_U,v.z*AU_U,out);
@@ -245,6 +268,14 @@ const TEX={
   eris:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#e6e4df';g.fillRect(0,0,w,h);swirls(g,w,h,r,['#cfccc6','#f7f6f2'],50,.25);craters(g,w,h,r,40,'#b8b5ae');},32),
   haumea:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#ece9e4';g.fillRect(0,0,w,h);swirls(g,w,h,r,['#d9d5ce','#fbfaf7'],40,.2);blob(g,w*.55,h*.5,70,40,'#a36a52',.8);},33),
   makemake:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#b9805c';g.fillRect(0,0,w,h);swirls(g,w,h,r,['#8f5a3c','#d4a07a'],70,.3);craters(g,w,h,r,40,'#7a4a30');},34),
+  mimas:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#a9a69f';g.fillRect(0,0,w,h);craters(g,w,h,r,300,'#6f6c66');blob(g,w*.3,h*.5,60,60,'#6f6c66',.6);},41),
+  enceladus:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#eef3f7';g.fillRect(0,0,w,h);swirls(g,w,h,r,['#cfe0ec','#ffffff'],50,.25);craters(g,w,h,r,60,'#b8c8d4');},42),
+  tethys:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#cfcdc9';g.fillRect(0,0,w,h);craters(g,w,h,r,220,'#8e8b86');},43),
+  dione:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#c7c5c0';g.fillRect(0,0,w,h);swirls(g,w,h,r,['#eeeeea','#9a9892'],70,.25);craters(g,w,h,r,200,'#8a8882');},44),
+  rhea:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#bdbab4';g.fillRect(0,0,w,h);craters(g,w,h,r,380,'#807d77');swirls(g,w,h,r,['#e6e4de'],40,.2);},45),
+  titan:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#d99a4a';g.fillRect(0,0,w,h);swirls(g,w,h,r,['#c27f33','#e8b56e'],40,.12);},46),
+  hyperion:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#a58d76';g.fillRect(0,0,w,h);craters(g,w,h,r,500,'#5e4c3c');},47),
+  iapetus:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#e9e6df';g.fillRect(0,0,w,h);g.fillStyle='#3a342c';g.fillRect(0,0,w*.5,h);g.fillStyle='#e9e6df';g.fillRect(w*.5,0,w*.5,h);craters(g,w,h,r,120,'#6a645a');},48),
   io:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#e8d36a';g.fillRect(0,0,w,h);swirls(g,w,h,r,['#f4ecc0','#c9a43a'],70,.3);for(let i=0;i<40;i++)blob(g,r()*w,r()*h,4+r()*14,4+r()*12,'#7a2f18',.75);},35),
   europa:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#d9cdb8';g.fillRect(0,0,w,h);swirls(g,w,h,r,['#9a6b4a','#efe6d6'],120,.28);},36),
   ganymede:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#8d8478';g.fillRect(0,0,w,h);for(let i=0;i<24;i++)blob(g,r()*w,r()*h,30+r()*90,20+r()*50,'#b5ad9e',.35);craters(g,w,h,r,200,'#5c564d');},37),
