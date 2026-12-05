@@ -39,9 +39,10 @@ const jmoon=(id,name,r,a,P,col,note)=>mk(id,name,'moon',{parent:'jupiter',note,p
 // (at the simulation limits 1700 / 2200 it would be ~1000+ AU away); its orbit line is an open curve sampled in the hyperbolic anomaly.
 const interstellar=(id,name,r,el,col,view,note)=>mk(id,name,'unknown',{subtype:'Interstellar object',note,phys:{r,orient:'fixed'},
   motion:{kind:'kepler',el,a:el.q/(el.e-1)*AU,P:0,open:true,maxAU:150,n:160},look:{tex:id,col,view,shape:[1,.15,.15]},features:{}});
-// Saturn moons: no ephemeris in astronomy-engine, so osculating elements from JPL Horizons (epoch JD 2461200.5, referred to Saturn's equator, ICRF) plus the J2 secular precession of node and periapsis.
-const smoon=(id,name,r,el,col,view,note,sub)=>mk(id,name,'moon',{parent:'saturn',subtype:sub,note,phys:{r,orient:'locked'},
-  motion:{kind:'satmoon',el,a:el.a,P:el.per,n:120},look:{tex:id,col,view},features:{guides:true}});
+// Moons without an astronomy-engine ephemeris (Saturn, Mars, Uranus, Neptune, Pluto): osculating elements from JPL Horizons (epoch JD 2461200.5, referred to the planet's equator, ICRF) plus the J2 secular precession of node and periapsis.
+const pmoon=(parent,id,name,r,el,col,view,note,extra)=>mk(id,name,'moon',Object.assign({parent,note,phys:{r,orient:'locked'},
+  motion:{kind:'pmoon',el,a:el.a,P:el.per,n:120},look:{tex:id,col,view},features:{guides:true}},extra));
+const smoon=(id,name,r,el,col,view,note)=>pmoon('saturn',id,name,r,el,col,view,note);
 const OBJECTS=[
   mk('sun','Sun','star',{note:"Holds about 99.8% of all the mass in the solar system.",
     phys:{r:695700,orient:'iau'},motion:{kind:'fixed',eph:'Sun',a:0,P:0},look:{col:'#fff0e0',view:3,star:{teff:5772,mass:1,prot:25.4}},features:{}}),
@@ -55,6 +56,8 @@ const OBJECTS=[
   mk('moon','Moon','moon',{parent:'earth',note:"About 27% of Earth's width, orbiting roughly 30 Earth-widths away.",
     phys:{r:1737.4,orient:'iau'},motion:{kind:'geo',eph:'Moon',a:384400,P:27.32,n:360},look:{tex:'moon',col:'#bdbdbd',view:6},features:{guides:true}}),
   planet('mars','Mars',3389.5,227.94,686.98,'mars','#c1572f',4.5,"About half of Earth's width (53%).",{features:{guides:true,twilight:true}}),
+  pmoon('mars','phobos','Phobos',13,{a:9377.784659,e:0.01480837,i:1.9415055,om:335.22184,w:293.25976,ma:148.46903,per:0.31911756},'#8a7f76',6,"Circles Mars three times a day, closer than any other moon in the solar system, and is slowly spiralling inwards.",{look:{tex:'phobos',col:'#8a7f76',view:6,shape:[1,.88,.7],photoUrl:'/textures/moons/phobos.jpg'}}),
+  pmoon('mars','deimos','Deimos',7.8,{a:23458.68093,e:0.0003264192,i:1.9304514,om:269.71436,w:153.4299,ma:296.435,per:1.2625707},'#9a8c7c',6,"The smaller, outer moon of Mars: only about 12 km across, with a smooth, dusty surface.",{look:{tex:'deimos',col:'#9a8c7c',view:6,shape:[1,.77,.65]}}),
   dwarf('ceres','Ceres',469.7,{a:2.7655526,e:0.0796922951,i:10.5880278,om:80.2486268,w:73.2942145,ma:274.419346,jd:2461200.5,per:1679.85312},'ceres','#9a948d',5,
     "The largest object in the asteroid belt, and the only dwarf planet in the inner solar system."),
   planet('jupiter','Jupiter',69911,778.57,4332.59,'jupiter','#d9b48a',4,"Roughly 11× Earth's width — over 1,300 Earths could fit inside."),
@@ -72,8 +75,15 @@ const OBJECTS=[
   smoon('hyperion','Hyperion',135,{a:1484889.332,e:0.09595198755,i:0.9983418664,om:220.0035959,w:254.1497787,ma:112.7298211,per:21.36628},'#b59a80',5,"A sponge-like, tumbling moon with a chaotic rotation (drawn here as a sphere and locked to Saturn)."),
   smoon('iapetus','Iapetus',734.5,{a:3558378.345,e:0.02908873483,i:15.80085508,om:253.1178809,w:349.2467937,ma:103.7386574,per:79.2593},'#a8956f',5,"Two-faced: one hemisphere is coal-dark, the other bright as snow. A ridge circles its equator."),
   planet('uranus','Uranus',25362,2872.46,30688.5,'uranus','#9be3ea',4.5,"Tilted almost 98°, so it rolls around the Sun on its side."),
+  pmoon('uranus','miranda','Miranda',235.8,{a:129872.7181,e:0.001233629,i:175.57355,om:74.137161,w:311.0054,ma:277.39308,per:1.4140197},'#aaaaaa',6,"A patchwork of grooves and cliffs, as if torn apart and put back together. Verona Rupes may be the tallest cliff in the solar system.",{look:{tex:'miranda',col:'#aaaaaa',view:6,photoUrl:'/textures/moons/miranda.jpg',fill:true}}),
+  pmoon('uranus','ariel','Ariel',578.9,{a:190950.1094,e:0.0005236522,i:179.98079,om:249.77728,w:316.9358,ma:305.59339,per:2.5208992},'#b5b2ad',6,"The brightest of Uranus's moons, with deep canyons and smooth, young-looking plains.",{look:{tex:'ariel',col:'#b5b2ad',view:6,photoUrl:'/textures/moons/ariel.jpg',fill:true}}),
+  pmoon('uranus','umbriel','Umbriel',584.7,{a:266000.2105,e:0.004321819,i:179.92207,om:258.54222,w:145.84936,ma:146.34833,per:4.1447515},'#6e6c69',6,"The darkest of the large Uranian moons, with one mysterious bright ring on its surface.",{look:{tex:'umbriel',col:'#6e6c69',view:6,photoUrl:'/textures/moons/umbriel.jpg',fill:true}}),
+  pmoon('uranus','titania','Titania',788.4,{a:436267.3633,e:0.002543625,i:179.95901,om:359.98964,w:88.427129,ma:41.716876,per:8.7056152},'#a39d96',6,"Uranus's largest moon, scarred by huge canyons and cliffs.",{look:{tex:'titania',col:'#a39d96',view:6,photoUrl:'/textures/moons/titania.jpg',fill:true}}),
+  pmoon('uranus','oberon','Oberon',761.4,{a:583465.5999,e:0.001729393,i:179.80605,om:336.40419,w:317.92727,ma:254.08311,per:13.464604},'#8d8680',6,"The outermost large moon of Uranus: old, heavily cratered, with dark material on some crater floors.",{look:{tex:'oberon',col:'#8d8680',view:6,photoUrl:'/textures/moons/oberon.jpg',fill:true}}),
   planet('neptune','Neptune',24622,4495.06,60182,'neptune','#4a6fe0',4.5,"The most distant planet; sunlight takes over four hours to reach it."),
+  pmoon('neptune','triton','Triton',1353.4,{a:354765.8586,e:0.0001424732,i:156.82346,om:191.71553,w:96.894689,ma:325.02934,per:5.8770724},'#d8d2c8',6,"Neptune's giant moon orbits backwards, is probably a captured Kuiper-belt object, and has nitrogen geysers.",{look:{tex:'triton',col:'#d8d2c8',view:6,photoUrl:'/textures/moons/triton.jpg',fill:true}}),
   planet('pluto','Pluto',1188.3,5906.38,90560,'pluto','#cfb298',5,"A dwarf planet: about 19% of Earth's width, and smaller than our Moon.",{subtype:'Dwarf planet'}),
+  pmoon('pluto','charon','Charon',606,{a:19595.75815,e:0.0001602645,i:0.082032231,om:11.170589,w:144.00775,ma:37.35634,per:6.3872187},'#8f8a86',6,"Half as wide as Pluto. The two keep the same face towards each other, circling a point in space between them."),
   dwarf('haumea','Haumea',780,{a:43.0602902,e:0.194443015,i:28.2084739,om:121.786056,w:240.690547,ma:223.210412,jd:2461200.5,per:103208.117},'haumea','#e6e2dc',6,
     "A fast-spinning, egg-shaped dwarf planet (drawn here as a sphere) with two small moons."),
   dwarf('makemake','Makemake',715,{a:45.5709332,e:0.158888995,i:29.027856,om:79.2948338,w:297.092273,ma:169.937996,jd:2461200.5,per:112364.807},'makemake','#c08a62',6,
@@ -124,18 +134,19 @@ function keplerPos(el,date,out){
   let E=M+el.e*Math.sin(M); for(let k=0;k<8;k++)E-=(E-el.e*Math.sin(E)-M)/(1-el.e*Math.cos(E));
   return orbitToScene(el,el.a*(Math.cos(E)-el.e),el.a*Math.sqrt(1-el.e*el.e)*Math.sin(E),out);
 }
-// Saturn moons: Kepler orbit in Saturn's equatorial frame (X = ascending node of the equator on the J2000 equator, Z = pole), node and periapsis drifting by J2 (R/p)^2.
-const SAT_R=60268, SAT_J2=16290.7e-6, _sq=new THREE.Vector3();
-function satMoonPos(el,date,out){
-  const R=Math.PI/180, dt=date.getTime()/DAY_MS+2440587.5-2461200.5, n=2*Math.PI/el.per, p=el.a*(1-el.e*el.e), k=SAT_J2*(SAT_R/p)*(SAT_R/p), ci=Math.cos(el.i*R);
+// Planet moons: Kepler orbit in the planet's equatorial frame (X = ascending node of the equator on the J2000 equator, Z = pole), node and periapsis drifting by J2 (R/p)^2.
+const PLANET_FIELD={saturn:{eph:'Saturn',R:60268,J2:16290.7e-6},mars:{eph:'Mars',R:3396.2,J2:1960.45e-6},uranus:{eph:'Uranus',R:25559,J2:3343.43e-6},neptune:{eph:'Neptune',R:24764,J2:3408.43e-6},pluto:{eph:'Pluto',R:1188.3,J2:0}};
+function pmoonPos(el,pl,date,out){
+  const R=Math.PI/180, dt=date.getTime()/DAY_MS+2440587.5-2461200.5, n=2*Math.PI/el.per, p=el.a*(1-el.e*el.e), k=pl.J2*(pl.R/p)*(pl.R/p), ci=Math.cos(el.i*R);
   const om=(el.om+(-1.5*n*k*ci*dt)/R)*R, w=(el.w+(0.75*n*k*(5*ci*ci-1)*dt)/R)*R, M=(el.ma*R+n*dt)%(2*Math.PI);
   let E=M+el.e*Math.sin(M); for(let j=0;j<8;j++)E-=(E-el.e*Math.sin(E)-M)/(1-el.e*Math.cos(E));
   const xo=el.a*(Math.cos(E)-el.e), yo=el.a*Math.sqrt(1-el.e*el.e)*Math.sin(E), cw=Math.cos(w), sw=Math.sin(w), co=Math.cos(om), so=Math.sin(om), si=Math.sin(el.i*R);
   const x1=cw*xo-sw*yo, y1=sw*xo+cw*yo, X=co*x1-so*ci*y1, Y=so*x1+co*ci*y1, Z=si*y1;   // Saturn-equatorial frame, km
-  const r=Astronomy.RotationAxis('Saturn',date), N=r.north, a0=r.ra*15*R+Math.PI/2, qx=Math.cos(a0), qy=Math.sin(a0);   // Q = node direction in EQJ, Y' = N x Q
+  const r=Astronomy.RotationAxis(pl.eph,date), N=r.north, a0=r.ra*15*R+Math.PI/2, qx=Math.cos(a0), qy=Math.sin(a0);   // Q = node direction in EQJ, Y' = N x Q
   const yx=N.y*0-N.z*qy, yy=N.z*qx-N.x*0, yz=N.x*qy-N.y*qx, s=KM;
   return eqj2three((X*qx+Y*yx+Z*N.x)*s,(X*qy+Y*yy+Z*N.y)*s,(X*0+Y*yz+Z*N.z)*s,out);
-}function relPos(o,date,out){
+}const parentOf=o=>o.parent;
+function relPos(o,date,out){
   const m=o.motion;
   if(m.kind==='kepler')return keplerPos(m.el,date,out);
   if(m.kind==='tle'){   // SGP4 gives TEME km (~equator of date): rotate to J2000, then to scene axes. Keeps the last value if propagation fails.
@@ -143,7 +154,7 @@ function satMoonPos(el,date,out){
     const j=Astronomy.RotateVector(Astronomy.Rotation_EQD_EQJ(date),new Astronomy.Vector(r.position.x/AU,r.position.y/AU,r.position.z/AU,Astronomy.MakeTime(date)));
     return eqj2three(j.x*AU_U,j.y*AU_U,j.z*AU_U,out);
   }
-  if(m.kind==='satmoon')return satMoonPos(m.el,date,out);
+  if(m.kind==='pmoon')return pmoonPos(m.el,PLANET_FIELD[byId[parentOf(o)].id],date,out);
   if(m.kind==='jmoon'){if(_jm.ms!==date.getTime()){_jm.ms=date.getTime();_jm.v=Astronomy.JupiterMoons(date);}const v=_jm.v[m.eph];return eqj2three(v.x*AU_U,v.y*AU_U,v.z*AU_U,out);}
   const v=m.kind==='geo'?Astronomy.GeoVector(m.eph,date,false):Astronomy.HelioVector(m.eph,date);
   return eqj2three(v.x*AU_U,v.y*AU_U,v.z*AU_U,out);
@@ -276,6 +287,15 @@ const TEX={
   titan:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#d99a4a';g.fillRect(0,0,w,h);swirls(g,w,h,r,['#c27f33','#e8b56e'],40,.12);},46),
   hyperion:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#a58d76';g.fillRect(0,0,w,h);craters(g,w,h,r,500,'#5e4c3c');},47),
   iapetus:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#e9e6df';g.fillRect(0,0,w,h);g.fillStyle='#3a342c';g.fillRect(0,0,w*.5,h);g.fillStyle='#e9e6df';g.fillRect(w*.5,0,w*.5,h);craters(g,w,h,r,120,'#6a645a');},48),
+  phobos:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#8a7f76';g.fillRect(0,0,w,h);craters(g,w,h,r,300,'#5b534c');},51),
+  deimos:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#9a8c7c';g.fillRect(0,0,w,h);swirls(g,w,h,r,['#b3a592'],40,.15);craters(g,w,h,r,120,'#7b6f61');},52),
+  charon:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#8f8a86';g.fillRect(0,0,w,h);craters(g,w,h,r,200,'#6b6763');swirls(g,w,h,r,['#a8a39e'],50,.2);const gr=g.createLinearGradient(0,0,0,h*.22);gr.addColorStop(0,'rgba(120,52,38,.85)');gr.addColorStop(1,'rgba(120,52,38,0)');g.fillStyle=gr;g.fillRect(0,0,w,h*.22);},53),
+  miranda:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#a2a2a2';g.fillRect(0,0,w,h);craters(g,w,h,r,200,'#6e6e6e');},54),
+  ariel:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#b0ada8';g.fillRect(0,0,w,h);craters(g,w,h,r,200,'#7b7873');},55),
+  umbriel:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#5f5d5a';g.fillRect(0,0,w,h);craters(g,w,h,r,260,'#3e3c3a');},56),
+  titania:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#9d978f';g.fillRect(0,0,w,h);craters(g,w,h,r,260,'#6f6a63');},57),
+  oberon:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#857e78';g.fillRect(0,0,w,h);craters(g,w,h,r,320,'#4f4a45');},58),
+  triton:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#cfc9bd';g.fillRect(0,0,w,h);swirls(g,w,h,r,['#b6b0a4','#e6dfd0'],60,.2);g.fillStyle='rgba(120,90,70,.4)';g.fillRect(0,h*.55,w,h*.2);},59),
   io:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#e8d36a';g.fillRect(0,0,w,h);swirls(g,w,h,r,['#f4ecc0','#c9a43a'],70,.3);for(let i=0;i<40;i++)blob(g,r()*w,r()*h,4+r()*14,4+r()*12,'#7a2f18',.75);},35),
   europa:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#d9cdb8';g.fillRect(0,0,w,h);swirls(g,w,h,r,['#9a6b4a','#efe6d6'],120,.28);},36),
   ganymede:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#8d8478';g.fillRect(0,0,w,h);for(let i=0;i<24;i++)blob(g,r()*w,r()*h,30+r()*90,20+r()*50,'#b5ad9e',.35);craters(g,w,h,r,200,'#5c564d');},37),
@@ -584,14 +604,36 @@ function buildGuides(b){
    TEXTURE_DATA. Focused objects load first; the rest trickle in one by one after start. */
 window.TEXTURE_DATA=window.TEXTURE_DATA||{};
 function applyPhoto(url,mat){new THREE.TextureLoader().load(url,t=>{t.anisotropy=MAXANISO;mat.map=t;mat.needsUpdate=true;});}
+// Voyager-era maps only cover the lit hemisphere (black elsewhere): the black gap is filled by diffusing the colour of the surrounding map into it (normalised blur) plus fine noise.
+function fillGaps(img){
+  const W=img.width,H=img.height,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.drawImage(img,0,0);
+  const id=g.getImageData(0,0,W,H),d=id.data,N=W*H;let miss=new Uint8Array(N);
+  for(let i=0;i<N;i++)if(d[i*4]+d[i*4+1]+d[i*4+2]<24)miss[i]=1;
+  for(let pass=0;pass<2;pass++){const m2=miss.slice();for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;if(!miss[i]&&(miss[i-1]||miss[i+1]||miss[i-W]||miss[i+W]))m2[i]=1;}miss=m2;}   // grow the mask over the ragged edge
+  const S=16,w=Math.ceil(W/S),h=Math.ceil(H/S),A=[new Float32Array(w*h),new Float32Array(w*h),new Float32Array(w*h)],K=new Float32Array(w*h);
+  let mr=0,mg=0,mb=0,mn=0;
+  for(let i=0;i<N;i++)if(!miss[i]){const j=Math.floor(i/W/S)*w+Math.floor((i%W)/S);A[0][j]+=d[i*4];A[1][j]+=d[i*4+1];A[2][j]+=d[i*4+2];K[j]++;mr+=d[i*4];mg+=d[i*4+1];mb+=d[i*4+2];mn++;}
+  if(!mn)return c; mr/=mn;mg/=mn;mb/=mn;
+  const blur=a=>{const o=new Float32Array(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){let s=0,n=0;for(let dy=-1;dy<=1;dy++){const yy=y+dy;if(yy<0||yy>=h)continue;for(let dx=-1;dx<=1;dx++){s+=a[yy*w+(x+dx+w)%w];n++;}}o[y*w+x]=s/n;}return o;};
+  let B=A,BK=K; for(let it=0;it<60;it++){B=B.map(blur);BK=blur(BK);}
+  const rnd=rng(11),nz=new Float32Array(64*32);for(let i=0;i<nz.length;i++)nz[i]=rnd();
+  const vn=(x,y)=>{const xi=Math.floor(x),yi=Math.floor(y),fx=x-xi,fy=y-yi,s=t=>t*t*(3-2*t),v=(a,b)=>nz[((b%32+32)%32)*64+((a%64+64)%64)];return v(xi,yi)*(1-s(fx))*(1-s(fy))+v(xi+1,yi)*s(fx)*(1-s(fy))+v(xi,yi+1)*(1-s(fx))*s(fy)+v(xi+1,yi+1)*s(fx)*s(fy);};
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(!miss[i])continue;
+    const x0=Math.max(0,Math.min(w-1,Math.floor(x/S))),y0=Math.max(0,Math.min(h-1,Math.floor(y/S))),j=y0*w+x0,k=BK[j]>1e-6;
+    const n=.85+.3*(vn(x/18,y/18)*.5+vn(x/6,y/6)*.3+vn(x/2.5,y/2.5)*.2);
+    d[i*4]=(k?B[0][j]/BK[j]:mr)*n;d[i*4+1]=(k?B[1][j]/BK[j]:mg)*n;d[i*4+2]=(k?B[2][j]/BK[j]:mb)*n;d[i*4+3]=255;}
+  g.putImageData(id,0,0);return c;
+}
+function applyPhotoFilled(url,mat){const im=new Image();im.onload=()=>{const t=new THREE.CanvasTexture(fillGaps(im));t.anisotropy=MAXANISO;mat.map=t;mat.needsUpdate=true;};im.src=url;}
 function ensurePhoto(o,done){
   if(o.photoState){return;} o.photoState=1;
+  if(o.look.photoUrl){if(o.look.fill)applyPhotoFilled(o.look.photoUrl,o.mesh.material);else applyPhoto(o.look.photoUrl,o.mesh.material);if(done)done();return;}
   const finish=()=>{const d=window.TEXTURE_DATA, url=o.look.photoVar?window[o.look.photoVar]:d[o.id];
     if(url)applyPhoto(url,o.mesh.material); if(o.ringMat&&d.saturn_ring)applyPhoto(d.saturn_ring,o.ringMat); if(done)done();};
   if(o.look.photoVar||!o.look.photoFile)return finish();
   const sc=document.createElement('script');sc.src=o.look.photoFile;sc.onload=finish;sc.onerror=()=>{o.photoState=2;if(done)done();};document.head.appendChild(sc);
 }
-function trickle(){const o=OBJECTS.find(x=>!x.photoState&&x.look.photoFile);if(o)ensurePhoto(o,()=>setTimeout(trickle,400));}
+function trickle(){const o=OBJECTS.find(x=>!x.photoState&&(x.look.photoFile||x.look.photoUrl));if(o)ensurePhoto(o,()=>setTimeout(trickle,400));}
 OBJECTS.forEach(o=>{if(o.look.photoVar)ensurePhoto(o);});   // Earth: data URI is already loaded by index.html
 setTimeout(trickle,1500);
 
@@ -647,7 +689,7 @@ stars.frustumCulled=false; scene.add(stars);
    layPos eases toward it every frame, so toggling visibility or switching layout animates. */
 /* "Systems": a planet plus its moons as one focus target (sidebar entries next to "Whole system"). The camera frames the planet and the
    moons currently visible in the explorer, so Saturn's moons join automatically once they exist in OBJECTS. */
-const SYSTEMS=[{id:'earthmoon',name:'Earth & Moon',parent:'earth'},{id:'jupitersys',name:'Jupiter & Moons',parent:'jupiter'},{id:'saturnsys',name:'Saturn & Moons',parent:'saturn'}];
+const SYSTEMS=[{id:'earthmoon',name:'Earth & Moon',parent:'earth'},{id:'jupitersys',name:'Jupiter & Moons',parent:'jupiter'},{id:'saturnsys',name:'Saturn & Moons',parent:'saturn'},{id:'marssys',name:'Mars & Moons',parent:'mars'},{id:'uranussys',name:'Uranus & Moons',parent:'uranus'},{id:'neptunesys',name:'Neptune & Triton',parent:'neptune'},{id:'plutosys',name:'Pluto & Charon',parent:'pluto'}];
 const sysById=Object.fromEntries(SYSTEMS.map(s=>[s.id,s]));
 const sysMoons=s=>OBJECTS.filter(o=>o.parent===s.parent&&o.category==='moon'&&o.state.visible);
 const effR=o=>o.look.rings?o.phys.r*KM*2.45:o.phys.r*KM;   // layout half-size (Saturn includes its rings)

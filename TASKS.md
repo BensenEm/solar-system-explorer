@@ -36,7 +36,8 @@ Frames: `inertial` (ecliptic), `sun-locked` (co-rotating with the focus-Sun line
 ## Phase 5: New content
 - [x] Galilean moons (astronomy-engine, tidally locked); dwarf planets Ceres, Eris, Haumea, Makemake (Kepler elements from JPL SBDB, epoch JD 2461200.5; procedural textures, pole unknown -> no guides).
 - [x] Saturn's 8 major moons (Mimas..Iapetus, Horizons elements + J2 precession).
-- [ ] Moons of Mars (Phobos, Deimos) and the minor Saturn/Jupiter moons need orbital elements; asteroid + Kuiper belts (needs real data, e.g. an SBDB sample).
+- [x] Notable moons of Mars, Uranus, Neptune, Pluto (Phobos, Deimos, Miranda..Oberon, Triton, Charon); photo maps for Phobos, Triton and the Uranian moons. Deimos/Charon still procedural (no public-domain global map found). Minor moons deliberately not added.
+- [ ] (old note) asteroid + Kuiper belts (needs real data, e.g. an SBDB sample).
 - [ ] Manmade: ISS, Hubble, Tiangong, probes (Voyager, JWST, Parker). TLE snapshot via satellite.js. No Starlink.
 - [x] 'Oumuamua (hyperbolic orbit from JPL SBDB, elongated shape, page `/oumuamua/`). Sidebar: manmade + unknown merged into "Others".
 - [ ] Unknown: Planet Nine (hypothetical), 2I/Borisov (hyperbolic orbit support exists now: add an `interstellar()` entry with its JPL elements).

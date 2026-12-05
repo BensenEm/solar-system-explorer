@@ -40,7 +40,7 @@
   "explorer.opt.term": "Day/night border",
   "explorer.opt.orbits": "Orbit lines",
   "explorer.opt.labels": "Labels",
-  "explorer.credits": "Textures: {solarSystemScope} (CC BY 4.0) · Earth: NASA Blue Marble · Sky: Yale Bright Star Catalogue",
+  "explorer.credits": "Textures: {solarSystemScope} (CC BY 4.0) · Earth: NASA Blue Marble · Moon maps: NASA/JPL/USGS, DLR · Sky: Yale Bright Star Catalogue",
   "explorer.hintLong": "Drag to rotate · scroll or pinch to zoom · click any body or pick one on the left",
   "explorer.noWebgl.title": "WebGL isn't available",
   "explorer.noWebgl.text": "This explorer needs a browser with WebGL enabled.",
