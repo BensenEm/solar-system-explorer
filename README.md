@@ -1,4 +1,4 @@
-# Solar System Scale Explorer
+# Solar System Explorer
 
 An interactive 3D solar system (three.js r128, WebGL) for understanding comparative sizes and distances by zooming in and out.
 Sun, 8 planets, Pluto (dwarf planet) and the Moon.

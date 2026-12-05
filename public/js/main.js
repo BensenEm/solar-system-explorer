@@ -45,19 +45,22 @@ const pmoon=(parent,id,name,r,el,col,view,note,extra)=>mk(id,name,'moon',Object.
 const smoon=(id,name,r,el,col,view,note)=>pmoon('saturn',id,name,r,el,col,view,note);
 // Stars of the constellation figures: real radius, temperature and mass (literature values as listed on Wikipedia for the primary star), drawn like the Sun but only
 // while focused. They sit in their sky direction at a fixed far distance (SKY_FAR, not their real light-year distance); the camera CUTS to them instead of travelling.
-const skystar=(id,name,subtype,sp,teff,mass,rSun,ly,note,prot)=>mk(id,name,'star',{subtype,note,phys:{r:rSun*695700,orient:'fixed'},
-  motion:{kind:'sky',skyName:name,a:0,P:0,ly,teff,mass,rSun,sp},look:{col:'#fff',view:3,star:prot?{teff,mass,prot}:{teff,mass}},features:{}});
+const skystar=(id,name,subtype,sp,teff,mass,rSun,ly,note,prot,radec)=>mk(id,name,'star',{subtype,note,phys:{r:rSun*695700,orient:'fixed'},state:{visible:false,trail:false},   // hidden in the line/grid views until switched on
+  motion:{kind:'sky',skyName:name,radec,a:0,P:0,ly,teff,mass,rSun,sp},look:{col:'#fff',view:3,star:prot?{teff,mass,prot}:{teff,mass}},features:{}});
 const OBJECTS=[
   mk('sun','Sun','star',{note:"Holds about 99.8% of all the mass in the solar system.",
     phys:{r:695700,orient:'iau'},motion:{kind:'fixed',eph:'Sun',a:0,P:0},look:{col:'#fff0e0',view:3,star:{teff:5772,mass:1,prot:25.4}},features:{}}),
   skystar('betelgeuse','Betelgeuse','Red supergiant','M1-2 Ia-ab',3779,14,764,548,"The red shoulder of Orion: so large that, put in the Sun's place, it would swallow the orbits of Mercury, Venus, Earth, Mars and the asteroid belt. It will end as a supernova.",7000),
   skystar('rigel','Rigel','Blue supergiant','B8 Ia',12100,21,74.1,848,"Orion's brightest star, a blue-white supergiant about 120,000 times more luminous than the Sun."),
-  skystar('bellatrix','Bellatrix','Blue giant','B2 III',22017,8.4,6.2,250,"Orion's other shoulder: a hot blue giant, the closest of the bright Orion stars."),
-  skystar('alnilam','Alnilam','Blue supergiant','B0 Ia',25000,28.4,33.6,1250,"The middle star of Orion's Belt, a blue supergiant roughly 270,000 times brighter than the Sun."),
-  skystar('alnitak','Alnitak','Blue supergiant','O9.5 Iab',29500,33,22.8,1260,"The eastern star of Orion's Belt: a very hot supergiant (primary of a triple system) shown here as its brightest component."),
-  skystar('mintaka','Mintaka','Blue giant','O9.5 II',31400,17.8,13.1,1246,"The western star of Orion's Belt, almost exactly on the celestial equator: a multiple star system, shown here as its brightest component."),
-  skystar('saiph','Saiph','Blue supergiant','B0.5 Ia',25700,15.5,13.5,650,"Orion's southwest foot, a hot blue supergiant."),
-  skystar('meissa','Meissa','Blue giant','O9 III',36000,34,10,1300,"The star in Orion's head: a very hot, young blue giant, a close double star (shown here as the primary)."),  planet('mercury','Mercury',2439.7,57.91,87.97,'mercury','#9a948d',4.5,"The smallest planet, only about 1.4× as wide as our Moon."),
+  skystar('alnilam','Alnilam','Blue supergiant','B0 Ia',25000,28.4,33.6,1250,"The middle star of Orion's Belt, a very hot blue supergiant roughly 270,000 times brighter than the Sun."),
+  skystar('antares','Antares','Red supergiant','M1.5 Iab-Ib',3660,13,680,550,"The red heart of Scorpius, a supergiant about 680 times as wide as the Sun. Its name means 'rival of Mars' for its colour.",1700),
+  skystar('deneb','Deneb','White supergiant','A2 Ia',8900,8.8,138,2029,"The tail of the Swan, over 2,000 light-years away and about 100,000 times brighter than the Sun: one of the most luminous stars you can see with the naked eye."),
+  skystar('arcturus','Arcturus','Orange giant','K1.5 III',4286,1.08,25.4,36.7,"The brightest star of the northern celestial hemisphere: an old orange giant about 25 times as wide as the Sun, only 37 light-years away.",730),
+  skystar('polaris','Polaris','Yellow supergiant','F7 Ib',6015,5.13,46.27,446,"The North Star: it hangs almost exactly above Earth's north pole, so it barely moves as the sky turns. It pulses in brightness every four days.",100),
+  skystar('vega','Vega','White main-sequence star','A0 Va',9490,2.15,2.62,25.04,"One of the brightest stars of the northern sky, 25 light-years away. It spins once in about 16 hours, so it bulges at the equator (drawn here as a sphere). It was the North Star about 12,000 years ago."),
+  skystar('sirius','Sirius','White main-sequence star','A0mA1 Va',9845,2.063,1.7144,8.61,"The brightest star in the night sky, only 8.6 light-years away. A tiny, dense white dwarf, Sirius B, circles it (not shown)."),
+  skystar('alphacena','Alpha Centauri A','Sun-like star','G2 V',5748,1.0788,1.223,4.344,"The Sun's nearest Sun-like neighbour, 4.3 light-years away: almost a twin, a little larger and brighter, circling its close companion Alpha Centauri B.",28.3,[219.902,-60.834]),
+  skystar('proxima','Proxima Centauri','Red dwarf','M5.5 Ve',2833,0.1221,0.162,4.246,"The closest star to the Sun. A faint red dwarf only about 1.6 times as wide as Jupiter, far too dim to see without a telescope, with violent flares.",84.9,[217.429,-62.680]),  planet('mercury','Mercury',2439.7,57.91,87.97,'mercury','#9a948d',4.5,"The smallest planet, only about 1.4× as wide as our Moon."),
   planet('venus','Venus',6051.8,108.21,224.70,'venus','#e5c88f',4.5,"Earth's near-twin in size — about 95% of Earth's width.",{features:{guides:true,twilight:true}}),
   planet('earth','Earth',6371.0,149.60,365.256,'earth','#3d7fd6',4.5,"Home. About 30 Earths would fit side by side between us and the Moon.",
     {phys:{r:6371.0,orient:'earth'},features:{guides:true,twilight:true,seasons:true},look:{tex:'earth',col:'#3d7fd6',view:4.5,photoVar:'EARTH_TEX_URL'}}),
@@ -159,6 +162,7 @@ function pmoonPos(el,pl,date,out){
 }const parentOf=o=>o.parent;
 const SKY_FAR=2e9;   // scene units (= 2e12 km): where a focused star is drawn; its real distance (light-years) is only shown as text
 function skyStarPos(m,out){
+  if(!m.dir&&m.radec){const a=m.radec[0]*Math.PI/180,d=m.radec[1]*Math.PI/180; m.dir=eqj2three(Math.cos(d)*Math.cos(a),Math.cos(d)*Math.sin(a),Math.sin(d),new THREE.Vector3()).normalize();}
   if(!m.dir){for(const c of CONST){const t=c.s.find(x=>x[1]===m.skyName);if(t){m.dir=skyDir(t[0],new THREE.Vector3());break;}} if(!m.dir)m.dir=new THREE.Vector3(1,0,0);}
   return out.copy(m.dir).multiplyScalar(SKY_FAR);
 }
@@ -872,7 +876,7 @@ function renderInfo(id){
         ['Closest approach',new Date((el.tp-2440587.5)*DAY_MS).toISOString().slice(0,10)],['Eccentricity',nf(el.e,3)]);
     }else if(b.motion.kind==='sky'){
       const m=b.motion, lum=Math.pow(m.rSun,2)*Math.pow(m.teff/5772,4);
-      rows.push(['Distance from the Sun','≈ '+nf(m.ly)+' light-years'],['Surface temperature',nf(m.teff)+' K'],['Mass',sig(m.mass)+' Suns'],['Radius',sig(m.rSun)+' Suns'],['Luminosity',(lum>=100?nf(lum,0):sig(lum))+' Suns'],['Spectral type',m.sp]);
+      rows.push(['Distance from the Sun','≈ '+nf(m.ly,m.ly<100?1:0)+' light-years'],['Surface temperature',nf(m.teff)+' K'],['Mass',sig(m.mass)+' Suns'],['Radius',sig(m.rSun)+' Suns'],['Luminosity',(lum>=100?nf(lum,0):sig(lum))+' Suns'],['Spectral type',m.sp]);
     }else if(b.motion.kind!=='fixed'){
       const from=par?par.name:'Sun';
       rows.push([par?'Distance from '+from:'Mean distance from Sun',par?fmtKm(b.motion.a):fmtKm(b.motion.a)+' ('+nf(b.motion.a/AU,2)+' AU)']);
@@ -1075,7 +1079,7 @@ const starObj=name=>OBJECTS.find(o=>o.motion.kind==='sky'&&o.motion.skyName===na
 function selectSkyStar(c,si){   // a star of the selected constellation: highlight it more and turn towards it
   if(S.starSel>=0)skyHi[S.starSel]=1; S.starSel=si; skyHi[si]=2; sg.attributes.aHi.needsUpdate=true;
   const t=c.s.find(x=>x[0]===si); S.lbl={dir:skyDir(si,new THREE.Vector3()),text:t[1]||('mag '+t[2]+' star')}; lookToward(S.lbl.dir);
-  const so=starObj(t[1]); if(so)setTimeout(()=>{if(S.constId===c.id&&S.starSel===si)focusOn(so.id);},1500);   // after the turn: cut to its close-up
+  const so=starObj(t[1]); if(so)setTimeout(()=>{if(S.constId===c.id&&S.starSel===si)focusOn(so.id,true);},1500);   // after the turn: cut to its close-up
   infoEl.querySelectorAll('.starlist button').forEach(b=>b.classList.toggle('on',+b.dataset.s===si));
 }
 function renderConstInfo(c){
@@ -1089,16 +1093,17 @@ function renderConstInfo(c){
 }
 const fadeEl=document.createElement('div'); fadeEl.className='cutfade'; document.body.appendChild(fadeEl);
 const isSkyStar=id=>{const o=byId[id];return !!o&&o.motion.kind==='sky';};
-function focusOn(id){
+function focusOn(id,keepConst){
   // between the solar system and a star (or between two stars) the camera does not travel: the view fades out and back in at the new place
   if(S.mode==='true'&&(isSkyStar(id)!==isSkyStar(S.focusId)||(isSkyStar(id)&&id!==S.focusId))){
     if(S.cutting)return; S.cutting=true; fadeEl.style.opacity=1; hideHint();
-    setTimeout(()=>{S.cutting=false;doFocus(id,true);fadeEl.style.opacity=0;},380); return;
+    setTimeout(()=>{S.cutting=false;doFocus(id,true,keepConst);fadeEl.style.opacity=0;},380); return;
   }
-  doFocus(id,false);
+  doFocus(id,false,keepConst);
 }
-function doFocus(id,cut){  {const ph=sysById[id]?byId[sysById[id].parent]:byId[id]; if(ph)ensurePhoto(ph);}
-  if(byId[id]&&!byId[id].state.visible){byId[id].state.visible=true;syncList();}
+function doFocus(id,cut,keepConst){
+  if(!keepConst&&S.constId)setConst(null);   // picking anything else puts the sky back to normal  {const ph=sysById[id]?byId[sysById[id].parent]:byId[id]; if(ph)ensurePhoto(ph);}
+  if(byId[id]&&!byId[id].state.visible&&!(isSkyStar(id)&&S.mode==='true')){byId[id].state.visible=true;syncList();}
   S.focusId=id; frameRestart(); markActive(); renderInfo(id);
   if(cut){   // jump: no tween; a star is seen from the Sun's side (its sky direction ahead of the camera), anything else from the default angle
     S.tween=null; frameTarget(_q2); S.frameQ.copy(_q2); S.frameT=1;
@@ -1114,9 +1119,9 @@ function setMode(m){
   const apply=()=>{S.mode=m; relayout(); document.querySelectorAll('#modes button').forEach(x=>x.classList.toggle('on',x.dataset.m===m));};
   if(isSkyStar(S.focusId)&&m!=='true'){   // leaving a star close-up for the side-by-side views: cut (the star's far-away position is not part of the layout)
     if(S.cutting)return; S.cutting=true; fadeEl.style.opacity=1;
-    setTimeout(()=>{S.cutting=false;apply();S.focusId='whole';doFocus('whole',true);fadeEl.style.opacity=0;},380); return;
+    setTimeout(()=>{S.cutting=false;apply();S.focusId='whole';doFocus('whole',true,true);fadeEl.style.opacity=0;},380); return;
   }
-  apply(); focusOn(S.focusId);
+  apply(); focusOn(S.focusId,true);
 }
 document.querySelectorAll('#modes button').forEach(x=>x.addEventListener('click',()=>setMode(x.dataset.m)));
 const frameSel=document.getElementById('frameSel');
@@ -1237,7 +1242,7 @@ function frame(now){
     b.stale=(b.motion.kind==='tle'&&Math.abs(S.ms-b.motion.epochMs)>45*DAY_MS)   // TLEs are only good for a few weeks
       ||(b.motion.maxAU>0&&b.orbitPos.length()/(AU*KM)>b.motion.maxAU)             // hyperbolic visitors are only drawn near the Sun
       ||(b.motion.kind==='sky'?S.mode==='true'&&S.focusId!==b.id:starMode);        // true scale: sky stars only while focused, and in a star close-up nothing else; in line/grid they are ordinary objects
-    b.group.visible=b.state.visible&&!b.stale;
+    b.group.visible=(b.motion.kind==='sky'&&S.mode==='true'?true:b.state.visible)&&!b.stale;   // a focused star is shown whatever its eye toggle says
     orientAxes(b,date); limitSpin(b,date,dt);
     _bas.makeBasis(b.axv.X,b.axv.Z,_negY.copy(b.axv.Y).negate());   // sphere UVs: local +x = lon 0, +y = north, +z = lon 90W
     b.orient.quaternion.setFromRotationMatrix(_bas);
