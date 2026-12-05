@@ -260,7 +260,7 @@ function starRGB(T){   // the same colour, sRGB-encoded 0..1 (for sprites, the c
 }
 const hex2=v=>Math.round(v*255).toString(16).padStart(2,'0');
 function starHex(T){const c=starRGB(T);return '#'+hex2(c[0])+hex2(c[1])+hex2(c[2]);}
-const STAR_SUN={teff:5772,g:27420,gran:1000,vconv:2,prot:25.4,spotFrac:.002,penFrac:.2,contrast:.14};   // SUN: IAU nominal Teff; log g 4.438; granule 1000 km, flow ~2 km/s; sidereal rotation; spot area fraction (cycle mean); penumbral T deficit / umbral; rms continuum contrast of granulation
+const STAR_SUN={teff:5772,g:27420,gran:1000,vconv:2,prot:25.4,spotFrac:.001,penFrac:.2,contrast:.14,umbraGran:3.75,sizeSigma:.28};   // SUN: IAU nominal Teff; log g 4.438; granule 1000 km, flow ~2 km/s; sidereal rotation; spot area fraction (assumed cycle mean ~1/3 of the cycle-23 peak of 0.35%); penumbral T deficit / umbral; rms continuum contrast of granulation; median umbral radius in granule sizes and log-normal sigma of the radius (umbral areas span 1.5-141 millionths of a hemisphere, Bogdan 1988: geometric middle 14.5 MSH = 3750 km radius)
 const STAR_LIVE=20, STAR_EXPOSURE=.8;   // display choices, identical for every star: simulated seconds per real second for granule motion; brightness scale before the sRGB encode
 const RO_SAT=.13, KRAFT=[6200,7000];     // activity saturates below Ro ~ 0.13; stars hotter than ~6200-7000 K have no convective envelope to make spots
 const G_MEAN=0.4962, G_RMS=0.3468;       // mean and rms of the granulation pattern field g in STAR_FRAG, measured from a close-up render (82,500 px); they only calibrate the temperature amplitude
@@ -275,8 +275,8 @@ function starModel(s,rKm){   // -> shader constants for one star
   const roSun=STAR_SUN.prot/turnover(STAR_SUN.teff), ro=s.prot?s.prot/turnover(T):roSun;
   const f=STAR_SUN.spotFrac*Math.min(roSun/ro,roSun/RO_SAT)*(1-sstep(KRAFT[0],KRAFT[1],T)); // spot area fraction
   const lmax=(80-50*sstep(.1,.5,ro))*Math.PI/180;                                 // spot latitude limit: solar belt for slow rotators, everywhere for fast ones
-  const ru=Math.min(.12,7*L/rKm), rp=2.3*ru, c=Math.max(.28,2.6*rp);               // umbra radius, penumbra radius (unit radii), spot grid cell
-  const P=Math.min(1,f*c*c/(1.5*Math.PI*rp*rp*Math.sin(lmax)));                   // chance that a grid cell holds a spot
+  const ru=Math.min(.12,STAR_SUN.umbraGran*L/rKm), rp=2.3*ru, c=Math.max(.28,2.6*rp*Math.exp(2*STAR_SUN.sizeSigma));   // median umbra radius, penumbra radius (unit radii), spot grid cell (room for the largest spots)
+  const P=Math.min(1,f*c*c/(1.5*Math.PI*rp*rp*Math.exp(2*STAR_SUN.sizeSigma*STAR_SUN.sizeSigma)*Math.sin(lmax)));                   // chance that a grid cell holds a spot
   const dTu=Math.min(T-1500,Math.max(0,3.58e-5*T*T+.249*T-808));                  // Berdyugina 2005: Teff - T(umbra)
   return {gran:Math.max(3,rKm/L),rate:Math.PI*STAR_LIVE/tau,spotK:1/c,spotP:f>0?P:0,spotR:ru,spotLat:Math.sin(lmax),dTu,dTp:dTu*STAR_SUN.penFrac,L,ro,f};
 }
@@ -293,7 +293,7 @@ void main(){
 }`;
 const STAR_FRAG=`#include <common>
 #include <logdepthbuf_pars_fragment>
-uniform vec3 uCol; uniform float uTime, uTeff, uGran, uRate, uEps, uSeed, uExp, uSK, uSP, uSR, uSLat, uDTu, uDTp;
+uniform vec3 uCol; uniform float uTime, uTeff, uGran, uRate, uEps, uSeed, uExp, uSK, uSP, uSR, uSLat, uDTu, uDTp, uSSig;
 varying vec3 vP; varying vec3 vN; varying vec3 vV;
 const float GMEAN=${G_MEAN.toFixed(4)};
 const vec3 LAM=vec3(610.,550.,465.);   // effective wavelengths [nm] of the sRGB red, green and blue primaries
@@ -334,10 +334,10 @@ vec3 planckB(float T){return 1./(exp(1.4387769e7/(LAM*T))-1.);}   // relative ra
 vec2 spotsAt(vec3 p,float fpx){   // (umbra, penumbra) coverage: discs on a jittered grid, only in the star's spot belt
   vec3 q=p*uSK, ci=floor(q); float um=0., pe=0.;
   for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){
-    vec3 c=ci+vec3(float(x),float(y),float(z)), h=h33(c+uSeed*.37), h2=h33(c.zxy+7.7+uSeed);
+    vec3 c=ci+vec3(float(x),float(y),float(z)), h=h33(c+uSeed*.37), h2=h33(c.zxy+7.7+uSeed), h3=h33(c.yzx+3.1+uSeed);
     if(h2.x>uSP)continue;
     vec3 a=normalize(c+h); if(abs(a.y)>uSLat)continue;
-    float d=acos(clamp(dot(p,a),-1.,1.)), ru=uSR*(.6+.8*h2.y), rp=2.3*ru, e=max(fpx,.04*ru);
+    float d=acos(clamp(dot(p,a),-1.,1.)), ru=uSR*exp(uSSig*clamp((h2.y+h2.z+h3.x-1.5)*2.,-2.,2.)), rp=2.3*ru, e=max(fpx,.04*ru);
     um=max(um,1.-smoothstep(ru-e,ru+e,d)); pe=max(pe,1.-smoothstep(rp-e,rp+e,d));
   }
   return vec2(um,pe);
@@ -369,7 +369,7 @@ function starMaterial(s,rKm,id){
   const m=starModel(s,rKm), u=(v)=>({value:v});
   const mat=new THREE.ShaderMaterial({vertexShader:STAR_VERT,fragmentShader:STAR_FRAG,extensions:{derivatives:true},uniforms:{
     uCol:u(new THREE.Vector3(...starLinear(s.teff))),uTime:u(0),uTeff:u(s.teff),uGran:u(m.gran),uRate:u(m.rate),uEps:u(STAR_EPS),uSeed:u(strHash(id)*50),uExp:u(STAR_EXPOSURE),
-    uSK:u(m.spotK),uSP:u(m.spotP),uSR:u(m.spotR),uSLat:u(m.spotLat),uDTu:u(m.dTu),uDTp:u(m.dTp)}});
+    uSK:u(m.spotK),uSP:u(m.spotP),uSR:u(m.spotR),uSLat:u(m.spotLat),uDTu:u(m.dTu),uDTp:u(m.dTp),uSSig:u(STAR_SUN.sizeSigma)}});
   mat.userData.model=m; STAR_MATS.push(mat); return mat;
 }
 /* Halo + corona: a camera-facing quad (billboard in the vertex shader; half-width uHalf world units) with an animated shader.
