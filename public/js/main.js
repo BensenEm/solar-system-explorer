@@ -661,27 +661,35 @@ const sky=skyData(), sg=new THREE.BufferGeometry();
 sg.setAttribute('position',new THREE.Float32BufferAttribute(sky.pos,3));
 sg.setAttribute('aMag',new THREE.Float32BufferAttribute(sky.mag,1));
 sg.setAttribute('aCol',new THREE.Float32BufferAttribute(sky.col,3));
-const skyMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uPx:{value:renderer.getPixelRatio()}},
+const skyMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uPx:{value:renderer.getPixelRatio()},uGlow:{value:0}},
   vertexShader:`#include <common>
 #include <logdepthbuf_pars_vertex>
-attribute float aMag; attribute vec3 aCol; uniform float uPx; varying vec3 vC; varying float vB;
+attribute float aMag; attribute float aHi; attribute vec3 aCol; uniform float uPx; uniform float uGlow; varying vec3 vC; varying float vB; varying float vH;
 void main(){
   vC=aCol; vB=clamp(1.25-(aMag+1.5)*.12,.4,1.);
-  gl_PointSize=(2.6+max(6.5-aMag,0.)*1.0)*uPx;
+  float h=aHi*uGlow; vH=h; vB=mix(vB,1.,min(h,1.));   // stars of the selected constellation: full brightness, larger
+  gl_PointSize=(2.6+max(6.5-aMag,0.)*1.0)*(1.+.7*h)*uPx;
   gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
   #include <logdepthbuf_vertex>
 }`,
   fragmentShader:`#include <common>
 #include <logdepthbuf_pars_fragment>
-varying vec3 vC; varying float vB;
+varying vec3 vC; varying float vB; varying float vH;
 void main(){
   #include <logdepthbuf_fragment>
   float d=length(gl_PointCoord-.5)*2.;
   float a=(exp(-d*d*7.)*.95+exp(-d*3.2)*.22)*(1.-smoothstep(.8,1.,d))*vB;
+  a*=1.+.9*vH;
   gl_FragColor=vec4(mix(vec3(1.),vC,.7)*a,a);
 }`});
 const stars=new THREE.Points(sg,skyMat);
 stars.frustumCulled=false; scene.add(stars);
+/* Constellations: stick figures (data/constellations.js, built by tools/build-constellations.cjs) tied to the sky stars above. Selecting one highlights its
+   stars (aHi), draws the connecting lines and turns the camera in place (the stars are at infinity: no travel, only a change of viewing direction). */
+const CONST=window.CONST_DATA||[], constById=Object.fromEntries(CONST.map(c=>[c.id,c]));
+const skyHi=new Float32Array(sky.mag.length); sg.setAttribute('aHi',new THREE.BufferAttribute(skyHi,1));
+const constGeo=new THREE.BufferGeometry(), constLines=new THREE.LineSegments(constGeo,new THREE.LineBasicMaterial({color:0x8fb8ff,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
+constGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(0),3)); constLines.frustumCulled=false; stars.add(constLines);
 
 /* ---------- layouts ----------
    'true' = real orbit positions. 'line' / 'grid' = the *visible* objects side by side at true relative sizes (spacing is arbitrary),
@@ -693,7 +701,7 @@ const SYSTEMS=[{id:'earthmoon',name:'Earth & Moon',parent:'earth'},{id:'jupiters
 const sysById=Object.fromEntries(SYSTEMS.map(s=>[s.id,s]));
 const sysMoons=s=>OBJECTS.filter(o=>o.parent===s.parent&&o.category==='moon'&&o.state.visible);
 const effR=o=>o.look.rings?o.phys.r*KM*2.45:o.phys.r*KM;   // layout half-size (Saturn includes its rings)
-const S={mode:'true',blend:0,ms:START_MS,speed:5,guides:false,term:false,focusId:'whole',focusPos:new THREE.Vector3(),tween:null,frame:'sun',frameQ:new THREE.Quaternion(),frameFrom:new THREE.Quaternion(),frameT:1,box:{cx:0,cy:0,w:1,h:1},orbits:true,labels:true};
+const S={mode:'true',blend:0,ms:START_MS,speed:5,guides:false,term:false,focusId:'whole',focusPos:new THREE.Vector3(),tween:null,frame:'sun',frameQ:new THREE.Quaternion(),frameFrom:new THREE.Quaternion(),frameT:1,box:{cx:0,cy:0,w:1,h:1},orbits:true,labels:true,constId:null,starSel:-1,look:null,lbl:null};
 function relayout(){
   const list=OBJECTS.filter(o=>o.state.visible); if(!list.length)return;
   const eff=effR, gap=o=>o.parent?40:120, ROWGAP=120;
@@ -744,7 +752,7 @@ function addRow(parent,e){
   const row=document.createElement('div');row.className='row';row.dataset.id=e.id;
   const go=document.createElement('button');go.className='go';
   go.innerHTML='<span class="sw'+(e.sp?' sp':'')+'" style="'+(e.col?'background:'+e.col:'')+'"></span><span class="nm">'+e.name+(e.par?' <span class="par">'+e.par+'</span>':'')+'</span><span class="sb">'+e.sub+'</span>';
-  go.addEventListener('click',()=>focusOn(e.id));row.appendChild(go);
+  go.addEventListener('click',()=>e.click?e.click():focusOn(e.id));row.appendChild(go);
   const r={el:row,o:e.o};
   if(e.o){
     r.vis=tgBtn('vis','Show / hide');r.trl=tgBtn('trl','Show / hide trajectory');
@@ -755,13 +763,29 @@ function addRow(parent,e){
   parent.appendChild(row);
 }
 function addHeader(parent,label,cls){
-  const h=document.createElement('div');h.className='cat-h '+cls;
+  const h=document.createElement('div');h.className='cat-h '+cls+(fixed?' all':'');
   const fold=document.createElement('button');fold.className='fold';fold.innerHTML=ICON.fold+'<span class="nm">'+label+'</span><span class="sb"></span>';
   const g={el:h,count:fold.querySelector('.sb'),vis:tgBtn('vis','Show / hide all'),trl:tgBtn('trl','Show / hide all trajectories')};
   h.append(fold,g.vis,g.trl);parent.appendChild(h);return {g,fold};
 }
-addRow(listEl,{id:'whole',name:'Whole system',sub:'',sp:true});
-SYSTEMS.forEach(s=>addRow(listEl,{id:s.id,name:s.name,sub:'',sp:true}));
+function addSection(parent,id,label,cls,defFolded,fixed){   // collapsible group without the visibility toggles (the "Views" group and its subgroups)
+  const sec=document.createElement('div');sec.className='cat '+cls;
+  const h=document.createElement('div');h.className='cat-h '+cls+(fixed?' all':'');
+  const fold=document.createElement('button');fold.className='fold';fold.innerHTML=ICON.fold+'<span class="nm">'+label+'</span><span class="sb"></span>';
+  h.appendChild(fold);sec.appendChild(h);
+  const body=document.createElement('div');body.className='cat-body '+cls;sec.appendChild(body);
+  const setFold=f=>{sec.classList.toggle('folded',f);UI.folded[id]=f;};
+  if(!fixed){setFold(UI.folded[id]===undefined?!!defFolded:UI.folded[id]);
+    fold.addEventListener('click',()=>{setFold(!sec.classList.contains('folded'));persist();});}
+  parent.appendChild(sec);return body;
+}
+{ const views=addSection(listEl,'views','Views','views',false,true);   // like 'All objects': always open
+  addRow(views,{id:'whole',name:'Whole system',sub:'',sp:true});
+  const ps=addSection(views,'views-planets','Planets and their moons','sub');
+  SYSTEMS.forEach(s=>addRow(ps,{id:s.id,name:s.name,sub:'',sp:true}));
+  if(CONST.length){const cs=addSection(views,'views-const','Constellations','sub const',true);
+    CONST.forEach(c=>addRow(cs,{id:'const:'+c.id,name:c.n.en,sub:c.s.length+' stars',sp:true,click:()=>selectConst(c.id)}));}
+}
 { const {g}=addHeader(listEl,'All objects','all'); bindGroup(g,OBJECTS); }
 CATEGORIES.forEach(c=>{
   const objs=OBJECTS.filter(o=>(c.ids||[c.id]).includes(o.category)); if(!objs.length)return;
@@ -783,7 +807,7 @@ function syncList(){
     triState(g.vis,v,n);triState(g.trl,t,n);g.count.textContent=v+'/'+n;});
   relayout(); persist();
 }
-function markActive(){listEl.querySelectorAll('.row').forEach(c=>c.classList.toggle('on',c.dataset.id===S.focusId));
+function markActive(){listEl.querySelectorAll('.row').forEach(c=>c.classList.toggle('on',c.dataset.id===S.focusId||c.dataset.id==='const:'+S.constId));
   OBJECTS.forEach(b=>b.el.classList.toggle('focus',b.id===S.focusId));}
 // sidebar show / hide
 const panelBtn=document.getElementById('panelToggle');
@@ -1005,6 +1029,42 @@ function updateFrame(dt,e){
   if(S.frameT<1){S.frameT=Math.min(1,S.frameT+dt/1.2);S.frameQ.copy(S.frameFrom).slerp(_q2,easeIO(S.frameT));}
   else S.frameQ.copy(_q2);
 }
+/* ---------- constellations: selection, camera turn, info ---------- */
+const _cd=new THREE.Vector3();
+function constDir(c,out){const a=c.c[0]*Math.PI/180,d=c.c[1]*Math.PI/180;return eqj2three(Math.cos(d)*Math.cos(a),Math.cos(d)*Math.sin(a),Math.sin(d),out).normalize();}
+function skyDir(i,out){return out.set(sky.pos[i*3],sky.pos[i*3+1],sky.pos[i*3+2]).normalize();}
+function lookToward(dir){   // turn the camera in place so that sky direction `dir` (scene frame) lies behind the focus; distance and focus are unchanged
+  const to=_cd.copy(dir).applyQuaternion(S.frameQ).negate(); if(Math.abs(to.y)>.985){to.y=Math.sign(to.y)*.985;to.normalize();}
+  S.look={t0:performance.now(),dur:1800,from:camera.position.clone().normalize(),to:to.clone()}; hideHint();
+}
+function setConst(id){
+  S.constId=id; S.starSel=-1; skyHi.fill(0); S.lbl=null;
+  const c=id&&constById[id];
+  if(c){c.s.forEach(t=>{skyHi[t[0]]=1;});
+    const p=new Float32Array(c.l.length*6); c.l.forEach((l,k)=>{for(let e=0;e<2;e++){const si=c.s[l[e]][0];p[k*6+e*3]=sky.pos[si*3];p[k*6+e*3+1]=sky.pos[si*3+1];p[k*6+e*3+2]=sky.pos[si*3+2];}});
+    constGeo.setAttribute('position',new THREE.BufferAttribute(p,3)); constGeo.computeBoundingSphere();
+    S.lbl={dir:constDir(c,new THREE.Vector3()),text:c.n.en};}
+  else constGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(0),3));
+  sg.attributes.aHi.needsUpdate=true; skyMat.uniforms.uGlow.value=0; markActive();
+}
+function selectConst(id){
+  if(S.constId===id){setConst(null);renderInfo(S.focusId);return;}
+  setConst(id); const c=constById[id]; lookToward(constDir(c,new THREE.Vector3())); renderConstInfo(c);
+}
+function selectSkyStar(c,si){   // a star of the selected constellation: highlight it more and turn towards it
+  if(S.starSel>=0)skyHi[S.starSel]=1; S.starSel=si; skyHi[si]=2; sg.attributes.aHi.needsUpdate=true;
+  const t=c.s.find(x=>x[0]===si); S.lbl={dir:skyDir(si,new THREE.Vector3()),text:t[1]||('mag '+t[2]+' star')}; lookToward(S.lbl.dir);
+  infoEl.querySelectorAll('.starlist button').forEach(b=>b.classList.toggle('on',+b.dataset.s===si));
+}
+function renderConstInfo(c){
+  const list=c.s.map(t=>({si:t[0],name:t[1]||'Unnamed star',mag:t[2]})).sort((a,b)=>a.mag-b.mag);
+  let html='<h2>'+c.n.en+'<span>Constellation</span></h2><p>A pattern of '+c.s.length+' stars as seen from the Sun. The stars lie at very different distances, so the figure only exists from our viewpoint. Select a star to turn towards it.</p>'
+    +'<dl><dt>Brightest</dt><dd>'+list[0].name+'</dd><dt>Stars in figure</dt><dd>'+c.s.length+'</dd><dt>Latin name</dt><dd>'+c.n.la+'</dd></dl>'
+    +'<div class="k2">Stars</div><div class="starlist">'+list.map(x=>'<button data-s="'+x.si+'"><span>'+x.name+'</span><i>'+x.mag.toFixed(1)+'</i></button>').join('')+'</div>';
+  html+='<div id="view"><div class="k">Current view</div><div id="v1"></div><div id="v3"></div><div id="v2"></div></div>';
+  infoEl.innerHTML=html; viewEl={v1:infoEl.querySelector('#v1'),v2:infoEl.querySelector('#v2'),v3:infoEl.querySelector('#v3'),live:null}; lastLive='';
+  infoEl.querySelectorAll('.starlist button').forEach(b=>b.addEventListener('click',()=>selectSkyStar(c,+b.dataset.s)));
+}
 function focusOn(id){
   {const ph=sysById[id]?byId[sysById[id].parent]:byId[id]; if(ph)ensurePhoto(ph);}
   if(byId[id]&&!byId[id].state.visible){byId[id].state.visible=true;syncList();}
@@ -1029,7 +1089,7 @@ document.getElementById('chkAxis').addEventListener('change',e=>S.guides=e.targe
 document.getElementById('chkTerm').addEventListener('change',e=>S.term=e.target.checked);
 document.getElementById('chkOrb').addEventListener('change',e=>S.orbits=e.target.checked);
 document.getElementById('chkLbl').addEventListener('change',e=>S.labels=e.target.checked);
-window.addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='Home')focusOn('whole');});
+window.addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='Home'){setConst(null);focusOn('whole');}});
 
 // picking by clicking the canvas
 const ray=new THREE.Raycaster(), ndc=new THREE.Vector2(); let down=null;
@@ -1155,6 +1215,11 @@ function frame(now){
     if(!S.tween.keepDist)camera.position.setLength(Math.exp(S.tween.l0+(S.tween.l1-S.tween.l0)*ee));   // keepDist: the user is zooming, leave the distance alone
     if(k>=1){S.tween=null;applyLimits();}
   }else S.focusPos.copy(tgt);
+  if(S.look){   // constellation turn: rotate the camera about the focus, keeping its distance
+    const k=Math.max(0,Math.min(1,(now-S.look.t0)/S.look.dur)), len=camera.position.length();
+    _q1.setFromUnitVectors(S.look.from,S.look.to); _q2.identity().slerp(_q1,easeIO(k));
+    camera.position.copy(S.look.from).applyQuaternion(_q2).multiplyScalar(len); if(k>=1)S.look=null;
+  }
   updateFrame(dt,e);
   root.quaternion.copy(S.frameQ); stars.quaternion.copy(S.frameQ);
   root.position.copy(S.focusPos).applyQuaternion(S.frameQ).negate();
@@ -1163,6 +1228,10 @@ function frame(now){
   controls.update();
   stars.position.copy(camera.position);
   updateStars(now);
+  {const gl=skyMat.uniforms.uGlow, tg=S.constId?1:0; gl.value+=(tg-gl.value)*Math.min(1,dt*3); constLines.material.opacity=.5*gl.value; constLines.visible=gl.value>.01;
+   if(S.lbl&&gl.value>.05){prj.copy(S.lbl.dir).applyQuaternion(S.frameQ).multiplyScalar(1e6).add(camera.position).project(camera);
+     if(prj.z<1&&Math.abs(prj.x)<1.2&&Math.abs(prj.y)<1.2){skyLbl.style.display="block";skyLbl.style.opacity=Math.min(1,gl.value);skyLbl.style.left=((prj.x*.5+.5)*innerWidth)+"px";skyLbl.style.top=((-prj.y*.5+.5)*innerHeight-18)+"px";if(skyLbl.textContent!==S.lbl.text)skyLbl.textContent=S.lbl.text;}else skyLbl.style.display="none";}
+   else skyLbl.style.display="none";}
 
   // orbit lines
   const cdist=camera.position.length(), op=.5*(1-e)*(S.orbits?1:0);
@@ -1191,10 +1260,13 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 
+const skyLbl=document.createElement('div');skyLbl.className='skylbl';document.body.appendChild(skyLbl);
 /* ---------- start ---------- */
 camera.position.set(.25,.5,1).setLength(1.1e7);
 applyLimits(); syncList(); markActive(); renderInfo('whole');
 requestAnimationFrame(frame);
 // deep link from the object pages: /#focus=<id>
 {const m=/^#focus=([\w-]+)$/.exec(location.hash); if(m&&(byId[m[1]]||sysById[m[1]]))focusOn(m[1]);}
+// /#const=<id> selects a constellation (e.g. Ori)
+{const m=/^#const=(\w+)$/.exec(location.hash); if(m&&constById[m[1]])selectConst(m[1]);}
 })();
