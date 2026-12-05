@@ -44,15 +44,18 @@ Static site, no bundler. three.js r128 and OrbitControls are vendored as classic
   (`o.stale`) when the date is >45 days from the TLE epoch. Drawn as a small 3D marker (`look.model 'sat'`) at real size, hence camera near = 1e-5.
 - **Zoom toward the hovered object:** wheel-zooming in over another object calls `retarget(id)` (focus glides, camera distance kept via `tween.keepDist`);
   `pickNear` uses the projected label positions. Hover highlights the label.
-- **Stars** (`look.star = {teff, spots, gran, limb, glowPx}`, see `starMaterial`): shader surface (no texture) with blackbody colour from `teff`,
-  a warp-flowed, churning simplex-noise granulation, starspots in latitude bands that drift/shear (differential rotation), limb darkening stronger in blue.
-  Plus per star: `b.halo` = camera-facing quad with the corona shader (`coronaMaterial`: smooth glow + wandering streamers;
-  works in star radii, `uRes` fades the structure out when the disc is a few px) and `b.spikes` =
-  diffraction-cross sprite. Both are resized every frame by `updateStars`: the halo is 6 radii wide when resolved, never smaller than `glowPx` on screen;
-  the spikes fade out as the disc resolves. **All star motion runs on the real clock (`uTime`), not the simulated date**, so it keeps moving when paused.
-  A new star is just an `OBJECTS` entry with `look.star`.
-  **Parked:** `js/experiments/star-flares.js` holds the removed 3D flare / "flare fur" system (not loaded; header explains how to re-integrate: 11 hooks + body). It looked
-  cool but not like the real Sun. Do not delete it: it is meant to be improved later.
+- **Stars are data-driven, no artistic constants** (`look.star = {teff, mass, prot?}`, radius = `phys.r`; see the "stars" comment block and `starModel` in js/main.js). **Rule: never hand-pick a colour or
+  a per-star look value; derive it from data.** Derived: colour = Planck spectrum x CIE 1931 -> linear sRGB (`starLinear`, `starRGB` = sRGB-encoded for sprites/corona/sky/sidebar dot; validated against
+  the Planckian locus); granule size ~ Teff/g (g from mass and radius; Sun = 1000 km) and lifetime = size/convective speed; granulation = temperature perturbation field (domain-warped animated Worley noise), brightness per
+  colour channel from the Planck law (`planckB`), amplitude `STAR_EPS` calibrated to the Sun\'s ~14% rms contrast using the measured pattern statistics `G_MEAN/G_RMS` (re-measure by rendering the raw field g if the pattern
+  changes); limb darkening = grey atmosphere (Eddington-Barbier) per channel; starspots = discs on a jittered grid, umbra T from Berdyugina 2005, area fraction from the Rossby number (Wright 2011; no spots above the
+  Kraft break; `prot` omitted = solar-like). Constants are either Sun calibrations (`STAR_SUN`) or display choices shared by all stars (`STAR_LIVE`, `STAR_EXPOSURE`, `STAR_GLOW_PX`). **True scale:** features smaller than a
+  pixel are averaged (`res` from `fwidth`), so the Sun is smooth from afar and granulation appears when you zoom in; stars can be approached to 1.02 radii (`applyLimits`). Not modelled yet: faculae, prominences, differential rotation,
+  convective blueshift; for giants the cell size is a linear extrapolation in scale height; spot coverage saturates at one spot per grid cell for very active stars; glow/corona strength is not physically calibrated.
+  Plus per star: `b.halo` = camera-facing quad with the corona shader (`coronaMaterial`: smooth glow + wandering streamers, in the star colour (K-corona = scattered photosphere light);
+  works in star radii, `uRes` fades the structure out when the disc is a few px) and `b.spikes` = diffraction-cross sprite, resized every frame by `updateStars`.
+  **All star motion runs on the real clock (`uTime`), not the simulated date**, so it keeps moving when paused. A new star is just an `OBJECTS` entry with `look.star`.
+  **Parked:** `js/experiments/star-flares.js` holds the removed 3D flare / "flare fur" system (not loaded; header explains how to re-integrate: 11 hooks + body). Do not delete it: it is meant to be improved later.
 - **Sky backdrop:** real Yale Bright Star Catalogue (9,096 stars) packed by `tools/build-sky.js` into `data/sky.js` (`window.SKY_DATA`, base64, 6 bytes/star);
   J2000 positions via `eqj2three`, colour from B-V -> temperature -> `starRGB`, point size/brightness from magnitude (`skyMat`). Not precessed to the sim date.
   Falls back to random stars if the file is missing.
