@@ -36,7 +36,7 @@ const jmoon=(id,name,r,a,P,col,note)=>mk(id,name,'moon',{parent:'jupiter',note,p
   motion:{kind:'jmoon',eph:id,a,P,n:120},look:{tex:id,col,view:6},features:{guides:true}});
 const OBJECTS=[
   mk('sun','Sun','star',{note:"Holds about 99.8% of all the mass in the solar system.",
-    phys:{r:695700,orient:'iau'},motion:{kind:'fixed',eph:'Sun',a:0,P:0},look:{col:'#ffb020',view:3,star:{teff:5772,spots:.3,gran:38,limb:1,glowPx:96}},features:{}}),
+    phys:{r:695700,orient:'iau'},motion:{kind:'fixed',eph:'Sun',a:0,P:0},look:{col:'#ffb020',view:3,star:{teff:5772,spots:.14,gran:38,limb:1,glowPx:96}},features:{}}),
   planet('mercury','Mercury',2439.7,57.91,87.97,'mercury','#9a948d',4.5,"The smallest planet, only about 1.4× as wide as our Moon."),
   planet('venus','Venus',6051.8,108.21,224.70,'venus','#e5c88f',4.5,"Earth's near-twin in size — about 95% of Earth's width.",{features:{guides:true,twilight:true}}),
   planet('earth','Earth',6371.0,149.60,365.256,'earth','#3d7fd6',4.5,"Home. About 30 Earths would fit side by side between us and the Moon.",
@@ -335,11 +335,11 @@ void main(){
   #include <logdepthbuf_fragment>
   float t=uTime, r=length(vUv); if(r>=1.){discard;}
   float rr=r/uDisc, th=atan(vUv.y,vUv.x);
-  float glow=min(1.,.95*exp(-r*8.)+.20*exp(-r*3.2)+.018*exp(-r*1.2))*(1.-r*r*r);   // smooth halo (screen-sized when the star is a dot)
+  float glow=min(1.,.95*exp(-r*8.)+.30*exp(-r*3.)+.055*exp(-r*1.3))*(1.-r*r*r);   // smooth halo (screen-sized when the star is a dot)
   float s=smoothstep(.96,1.,rr)*(1.-smoothstep(.55,.95,r))*uRes;   // structure only outside the disc, only when resolved
   vec2 dir=vec2(cos(th),sin(th));
   float rays=snoise(vec3(dir*2.2,t*.16+rr*.3+uSeed))*.6+snoise(vec3(dir*5.5,-t*.24+uSeed+5.))*.4;   // streamers wander and breathe
-  float corona=.17*exp(-(rr-1.)*2.4)/(rr*rr)*clamp(.6+.55*rays,0.,1.6);
+  float corona=.32*exp(-(rr-1.)*1.9)/(rr*rr)*clamp(.6+.55*rays,0.,1.6);
   vec3 col=uCol*(glow+s*corona);
   gl_FragColor=vec4(col,1.);
 }`;
