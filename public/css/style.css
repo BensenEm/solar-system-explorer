@@ -148,3 +148,5 @@ dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 #list .cat-h.sub .nm{white-space:normal;line-height:1.25}
 #list .cat-h .fold svg{flex:none}
 #list .cat-h.all .nm{font-weight:700;color:var(--tx)}
+.cutfade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .35s ease;z-index:50}
+#info .starlist b{color:var(--acc);font-weight:400}
