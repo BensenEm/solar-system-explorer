@@ -32,7 +32,7 @@
   </div>
   <div class="opts">
     <label>Time speed
-      <select id="speed">
+      <select id="speed" autocomplete="off">
         <option value="0">Paused</option>
         <option value="0.0416667">1 hour / s</option>
         <option value="0.25">6 hours / s</option>
@@ -43,18 +43,18 @@
       </select>
     </label>
     <label>View frame
-      <select id="frameSel">
+      <select id="frameSel" autocomplete="off">
         <option value="sun" selected>Sun-locked</option>
         <option value="inertial">Inertial (ecliptic)</option>
         <option value="body">Body equatorial</option>
       </select>
     </label>
-    <label>Axis &amp; equator guides <input type="checkbox" id="chkAxis" checked></label>
-    <label>Day/night border <input type="checkbox" id="chkTerm" checked></label>
-    <label>Orbit lines <input type="checkbox" id="chkOrb" checked></label>
-    <label>Labels <input type="checkbox" id="chkLbl" checked></label>
+    <label>Axis &amp; equator guides <input type="checkbox" id="chkAxis" checked autocomplete="off"></label>
+    <label>Day/night border <input type="checkbox" id="chkTerm" checked autocomplete="off"></label>
+    <label>Orbit lines <input type="checkbox" id="chkOrb" checked autocomplete="off"></label>
+    <label>Labels <input type="checkbox" id="chkLbl" checked autocomplete="off"></label>
   </div>
-  <div class="credits">Textures: <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> (CC BY 4.0) · Earth: NASA Blue Marble</div>
+  <div class="credits">Textures: <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> (CC BY 4.0) · Earth: NASA Blue Marble · Sky: Yale Bright Star Catalogue</div>
 </aside>
 
 <section id="info"></section>
@@ -66,6 +66,7 @@
 <script src="vendor/astronomy.browser.min.js"></script>
 <script src="vendor/satellite.min.js"></script>
 <script src="data/tle.js"></script>
+<script src="data/sky.js"></script>
 <script src="textures/earth-texture.js"></script>
 <script src="js/main.js"></script>
 </body>

@@ -12,7 +12,8 @@ const KM=1/1000, C_KMS=299792.458, AU=149597870.7, EARTH_R=6371;
      phys    { r: mean radius km, orient: 'earth' | 'iau' (IAU pole) | 'locked' (tidally locked to parent) | 'fixed' (unknown pole: ecliptic north) }   rotation + axis come from the ephemeris (see orientAxes)
      motion  { kind: 'fixed' | 'helio' | 'geo' | 'jmoon' | 'kepler' | 'tle', eph: astronomy-engine body (or Jupiter-moon name), el: Kepler elements for 'kepler' (JPL SBDB, ecliptic J2000), tle: key into TLE_DATA (data/tle.js) for 'tle' (SGP4 via satellite.js),
               a: orbit radius km (info), P: period days (info + orbit-line span), n: orbit-line samples }
-     look    { tex, col, view: default camera distance in radii, rings?, model?: 'sat' (simple 3D marker instead of a textured sphere; the sphere stays as an invisible click target),
+     look    { tex, col, view: default camera distance in radii, rings?, star?: { teff: surface temperature K (sets the blackbody colour), spots: 0..1 starspot coverage,
+              gran: granulation noise frequency, limb: 0..1 limb darkening, glowPx: halo size in screen px when unresolved } (stars only: shader surface instead of a texture), model?: 'sat' (simple 3D marker instead of a textured sphere; the sphere stays as an invisible click target),
               photoFile?: script that sets TEXTURE_DATA[id] (data URI), lazy-loaded; photoVar?: window global already holding a data URI }
               (procedural TEX is the fallback until the photo has loaded, and for Pluto; credits are in the sidebar footer)
      features{ guides?: axis / equator / tropics / day-night border overlays; twilight?: twilight belt (atmosphere); seasons?: seasons card + camera presets }
@@ -35,7 +36,7 @@ const jmoon=(id,name,r,a,P,col,note)=>mk(id,name,'moon',{parent:'jupiter',note,p
   motion:{kind:'jmoon',eph:id,a,P,n:120},look:{tex:id,col,view:6},features:{guides:true}});
 const OBJECTS=[
   mk('sun','Sun','star',{note:"Holds about 99.8% of all the mass in the solar system.",
-    phys:{r:695700,orient:'iau'},motion:{kind:'fixed',eph:'Sun',a:0,P:0},look:{tex:'sun',col:'#ffb020',view:3},features:{}}),
+    phys:{r:695700,orient:'iau'},motion:{kind:'fixed',eph:'Sun',a:0,P:0},look:{col:'#ffb020',view:3,star:{teff:5772,spots:.3,gran:38,limb:1,glowPx:96}},features:{}}),
   planet('mercury','Mercury',2439.7,57.91,87.97,'mercury','#9a948d',4.5,"The smallest planet, only about 1.4× as wide as our Moon."),
   planet('venus','Venus',6051.8,108.21,224.70,'venus','#e5c88f',4.5,"Earth's near-twin in size — about 95% of Earth's width.",{features:{guides:true,twilight:true}}),
   planet('earth','Earth',6371.0,149.60,365.256,'earth','#3d7fd6',4.5,"Home. About 30 Earths would fit side by side between us and the Moon.",
@@ -71,8 +72,8 @@ for(let i=OBJECTS.length-1;i>=0;i--){   // set up SGP4; drop satellites if the d
   if(t&&typeof satellite!=='undefined'){m.sat=satellite.twoline2satrec(t[0],t[1]);m.epochMs=(m.sat.jdsatepoch+(m.sat.jdsatepochF||0)-2440587.5)*864e5;}
   else OBJECTS.splice(i,1);
 }   // Pluto is slow to sample (~1.7 ms/call)
-// photo textures available as textures/<id>.js (Solar System Scope, CC BY 4.0; Pluto has none yet)
-['sun','mercury','venus','moon','mars','jupiter','saturn','uranus','neptune'].forEach(id=>{OBJECTS.find(o=>o.id===id).look.photoFile='textures/'+id+'.js';});
+// photo textures available as textures/<id>.js (Solar System Scope, CC BY 4.0; Pluto has none yet; stars use a shader instead)
+['mercury','venus','moon','mars','jupiter','saturn','uranus','neptune'].forEach(id=>{OBJECTS.find(o=>o.id===id).look.photoFile='textures/'+id+'.js';});
 const byId={}; OBJECTS.forEach(o=>{byId[o.id]=o;});
 const typeLabel=o=>o.subtype||(o.parent?'Moon of '+byId[o.parent].name:CATEGORIES.find(c=>c.id===o.category).one);
 
@@ -202,8 +203,6 @@ function caps(g,w,h,col){
   gr=g.createLinearGradient(0,h,0,h*.91);gr.addColorStop(0,col);gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,h*.91,w,h*.09);
 }
 const TEX={
-  sun:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#ffae1a';g.fillRect(0,0,w,h);
-    for(let i=0;i<900;i++)blob(g,r()*w,r()*h,3+r()*14,3+r()*12,r()>.5?'#ff8a10':'#ffe27a',.22);},11),
   mercury:()=>canvasTex((g,w,h,r)=>{g.fillStyle='#8d8680';g.fillRect(0,0,w,h);swirls(g,w,h,r,['#6f6a65','#a39c95'],60,.25);craters(g,w,h,r,220,'#4d4945');},12),
   venus:()=>canvasTex((g,w,h,r)=>{bands(g,w,h,r,['#e8cf9a','#d8b878','#f0dcae','#cfa96a'],14);swirls(g,w,h,r,['#f6e7c0','#b98f52'],70,.28);},13),
   earth:()=>canvasTex((g,w,h,r)=>{
@@ -235,6 +234,128 @@ const TEX={
     blob(g,w*.5,h*.55,90,70,'#efe3d3',.85);blob(g,w*.43,h*.5,45,40,'#efe3d3',.85);blob(g,w*.57,h*.5,45,40,'#efe3d3',.85);craters(g,w,h,r,50,'#5a4535');},21)
 };
 
+/* ---------- stars: colour, surface shader, glow ----------
+   Colour comes from the effective temperature (blackbody). The surface is a shader: animated granulation (simplex noise: bright cells,
+   dark lanes), starspots in latitude bands that turn with the body, and limb darkening that is stronger in blue (so the edge reddens).
+   Halo + corona rays are an additive sprite (resolved: wraps the disc; unresolved: a fixed-size screen glow); four-point spikes
+   fade in as the disc shrinks to a point. */
+function bbRGB(K){   // blackbody -> sRGB 0..1 (Tanner Helland's fit, valid ~1000-40000 K)
+  const t=Math.max(10,Math.min(400,K/100)), cl=v=>Math.max(0,Math.min(255,v))/255;
+  return [cl(t<=66?255:329.698727446*Math.pow(t-60,-.1332047592)),
+          cl(t<=66?99.4708025861*Math.log(t)-161.1195681661:288.1221695283*Math.pow(t-60,-.0755148492)),
+          cl(t>=66?255:t<=19?0:138.5177312231*Math.log(t-10)-305.0447927307)];
+}
+function vivid(c,k){const y=.2126*c[0]+.7152*c[1]+.0722*c[2];return c.map(v=>Math.max(0,Math.min(1,y+(v-y)*k)));}   // k>1: more saturated
+function starRGB(teff,k){const c=vivid(bbRGB(teff),k||1.35), m=Math.max(c[0],c[1],c[2])||1;return c.map(v=>v/m);}
+const STAR_VERT=`#include <common>
+#include <logdepthbuf_pars_vertex>
+varying vec3 vP; varying vec3 vN; varying vec3 vV;
+void main(){
+  vP=position; vN=normalize(normalMatrix*normal);
+  vec4 mv=modelViewMatrix*vec4(position,1.); vV=-mv.xyz;
+  gl_Position=projectionMatrix*mv;
+  #include <logdepthbuf_vertex>
+}`;
+const STAR_FRAG=`#include <common>
+#include <logdepthbuf_pars_fragment>
+uniform vec3 uCol; uniform float uTime, uSpots, uGran, uLimb, uSeed;
+varying vec3 vP; varying vec3 vN; varying vec3 vV;
+vec3 mod289(vec3 x){return x-floor(x*(1./289.))*289.;}
+vec4 mod289(vec4 x){return x-floor(x*(1./289.))*289.;}
+vec4 permute(vec4 x){return mod289(((x*34.)+1.)*x);}
+vec4 tis(vec4 r){return 1.79284291400159-.85373472095314*r;}
+float snoise(vec3 v){   // simplex noise (Ashima / Gustavson, MIT)
+  const vec2 C=vec2(1./6.,1./3.); const vec4 D=vec4(0.,.5,1.,2.);
+  vec3 i=floor(v+dot(v,C.yyy)); vec3 x0=v-i+dot(i,C.xxx);
+  vec3 g=step(x0.yzx,x0.xyz); vec3 l=1.-g; vec3 i1=min(g.xyz,l.zxy); vec3 i2=max(g.xyz,l.zxy);
+  vec3 x1=x0-i1+C.xxx; vec3 x2=x0-i2+C.yyy; vec3 x3=x0-D.yyy;
+  i=mod289(i);
+  vec4 p=permute(permute(permute(i.z+vec4(0.,i1.z,i2.z,1.))+i.y+vec4(0.,i1.y,i2.y,1.))+i.x+vec4(0.,i1.x,i2.x,1.));
+  vec3 ns=.142857142857*D.wyz-D.xzx;
+  vec4 j=p-49.*floor(p*ns.z*ns.z); vec4 x_=floor(j*ns.z); vec4 y_=floor(j-7.*x_);
+  vec4 x=x_*ns.x+ns.yyyy; vec4 y=y_*ns.x+ns.yyyy; vec4 h=1.-abs(x)-abs(y);
+  vec4 b0=vec4(x.xy,y.xy); vec4 b1=vec4(x.zw,y.zw);
+  vec4 s0=floor(b0)*2.+1.; vec4 s1=floor(b1)*2.+1.; vec4 sh=-step(h,vec4(0.));
+  vec4 a0=b0.xzyw+s0.xzyw*sh.xxyy; vec4 a1=b1.xzyw+s1.xzyw*sh.zzww;
+  vec3 p0=vec3(a0.xy,h.x); vec3 p1=vec3(a0.zw,h.y); vec3 p2=vec3(a1.xy,h.z); vec3 p3=vec3(a1.zw,h.w);
+  vec4 nr=tis(vec4(dot(p0,p0),dot(p1,p1),dot(p2,p2),dot(p3,p3))); p0*=nr.x;p1*=nr.y;p2*=nr.z;p3*=nr.w;
+  vec4 m=max(.6-vec4(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),0.); m=m*m;
+  return 42.*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));
+}
+vec3 hash3(float n){return fract(sin(vec3(n*12.9898,n*78.233,n*37.719))*43758.5453);}
+void main(){
+  #include <logdepthbuf_fragment>
+  vec3 p=normalize(vP); float t=uTime;   // uTime = real clock (not the simulated date): everything below keeps moving while time is paused
+  float mu=clamp(dot(normalize(vN),normalize(vV)),0.,1.);
+  // flowing surface: a slow warp field drags the whole pattern around, so lanes and cells slither and churn
+  vec3 q=p*2.2+vec3(0.,0.,t*.07+uSeed);
+  vec3 pw=p+.07*vec3(snoise(q),snoise(q+vec3(31.4,0.,0.)),snoise(q+vec3(0.,17.9,0.)));
+  // granulation: ridged noise = dark lanes between bright cells; cells re-form every few seconds
+  float c1=smoothstep(0.,.30,abs(snoise(pw*uGran+vec3(0.,t*.30,uSeed))));
+  float c2=smoothstep(0.,.45,abs(snoise(pw*uGran*2.7+vec3(t*.45,0.,uSeed+9.))));
+  float mott=snoise(pw*5.+vec3(0.,0.,t*.10+uSeed));
+  float spark=snoise(p*uGran*6.+vec3(t*1.6,t*1.1,uSeed));   // fine shimmer
+  float lum=(.90+.10*c1)*(.95+.05*c2)*(1.+.07*mott+.03*spark);
+  // starspots: low-frequency blobs in latitude bands; they drift and shear (differential rotation, faster at the equator) and slowly evolve
+  float lat=abs(p.y), band=smoothstep(.03,.18,lat)*(1.-smoothstep(.5,.72,lat));
+  float ang=t*.012*(1.-.6*p.y*p.y), ca=cos(ang), sa=sin(ang);
+  vec3 ps=vec3(ca*p.x-sa*p.z,p.y,sa*p.x+ca*p.z);
+  float sp=snoise(ps*2.6+vec3(uSeed,uSeed,t*.012))*.7+snoise(ps*6.5+vec3(uSeed+3.,0.,t*.03))*.3;
+  float thr=.74-.55*uSpots;
+  float umbra=smoothstep(thr+.10,thr+.17,sp)*band, pen=smoothstep(thr,thr+.10,sp)*band;
+  lum*=1.-.42*pen; lum*=1.-.55*umbra;
+  vec3 limb=1.-uLimb*vec3(.50,.66,.82)*(1.-mu);   // limb darkening, stronger toward blue
+  gl_FragColor=vec4(uCol*lum*limb,1.);
+}`;
+const STAR_MATS=[];
+function starMaterial(s){
+  const m=new THREE.ShaderMaterial({vertexShader:STAR_VERT,fragmentShader:STAR_FRAG,uniforms:{
+    uCol:{value:new THREE.Vector3(...starRGB(s.teff,3))},uTime:{value:0},uSpots:{value:s.spots},uGran:{value:s.gran},uLimb:{value:s.limb},
+    uSeed:{value:Math.random()*50}}});
+  STAR_MATS.push(m); return m;
+}
+/* Halo + corona: a camera-facing quad (billboard in the vertex shader; half-width uHalf world units) with an animated shader.
+   Coordinates are in star radii (rr = 1 at the limb) so structure scales with the star: slithering streamers drifting through noise.
+   'uRes' fades the structure out when the disc is only a few px (then only the smooth glow remains). Real-clock driven, like the surface. */
+const CORONA_VERT=`#include <common>
+#include <logdepthbuf_pars_vertex>
+uniform float uHalf; varying vec2 vUv;
+void main(){
+  vUv=position.xy; vec4 c=modelViewMatrix*vec4(0.,0.,0.,1.); c.xy+=position.xy*uHalf;
+  gl_Position=projectionMatrix*c;
+  #include <logdepthbuf_vertex>
+}`;
+const CORONA_FRAG=`#include <common>
+#include <logdepthbuf_pars_fragment>
+uniform vec3 uCol; uniform float uTime, uDisc, uRes, uSeed;
+varying vec2 vUv;
+`+STAR_FRAG.slice(STAR_FRAG.indexOf('vec3 mod289'),STAR_FRAG.indexOf('vec3 hash3'))+`
+vec3 hash3(float n){return fract(sin(vec3(n*12.9898,n*78.233,n*37.719))*43758.5453);}
+void main(){
+  #include <logdepthbuf_fragment>
+  float t=uTime, r=length(vUv); if(r>=1.){discard;}
+  float rr=r/uDisc, th=atan(vUv.y,vUv.x);
+  float glow=min(1.,.95*exp(-r*8.)+.20*exp(-r*3.2)+.018*exp(-r*1.2))*(1.-r*r*r);   // smooth halo (screen-sized when the star is a dot)
+  float s=smoothstep(.96,1.,rr)*(1.-smoothstep(.55,.95,r))*uRes;   // structure only outside the disc, only when resolved
+  vec2 dir=vec2(cos(th),sin(th));
+  float rays=snoise(vec3(dir*2.2,t*.16+rr*.3+uSeed))*.6+snoise(vec3(dir*5.5,-t*.24+uSeed+5.))*.4;   // streamers wander and breathe
+  float corona=.17*exp(-(rr-1.)*2.4)/(rr*rr)*clamp(.6+.55*rays,0.,1.6);
+  vec3 col=uCol*(glow+s*corona);
+  gl_FragColor=vec4(col,1.);
+}`;
+const CORONA_GEO=new THREE.PlaneGeometry(2,2);
+function coronaMaterial(s){
+  return new THREE.ShaderMaterial({vertexShader:CORONA_VERT,fragmentShader:CORONA_FRAG,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{
+    uCol:{value:new THREE.Vector3(...starRGB(s.teff,2.6))},uTime:{value:0},uHalf:{value:1},uDisc:{value:.33},uRes:{value:1},uSeed:{value:Math.random()*50}}});
+}
+const SPIKE_TEX=(()=>{   // four-point diffraction cross + fainter diagonals
+  const N=256, c=document.createElement('canvas'); c.width=c.height=N; const g=c.getContext('2d'), h=N/2; g.translate(h,h); g.globalCompositeOperation='lighter';
+  [[0,1],[Math.PI/2,1],[Math.PI,1],[-Math.PI/2,1],[Math.PI/4,.28],[3*Math.PI/4,.28],[-Math.PI/4,.28],[-3*Math.PI/4,.28]].forEach(([a,k])=>{
+    g.save(); g.rotate(a); const lg=g.createLinearGradient(0,0,h,0); lg.addColorStop(0,'rgba(255,255,255,'+(.9*k)+')'); lg.addColorStop(.25,'rgba(255,255,255,'+(.28*k)+')'); lg.addColorStop(1,'rgba(255,255,255,0)');
+    g.fillStyle=lg; g.beginPath(); g.moveTo(0,-1.6); g.lineTo(h,0); g.lineTo(0,1.6); g.fill(); g.restore();});
+  return new THREE.CanvasTexture(c);
+})();
+
 function satModel(R){   // simple marker: body + two solar panels
   const g=new THREE.Group(), m=c=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.45,roughness:.6,metalness:.2});   // emissive: stays visible on the night side
   g.add(new THREE.Mesh(new THREE.BoxGeometry(R*1.1,R*.3,R*.3),m(0xc8ccd4)));
@@ -249,8 +370,8 @@ OBJECTS.forEach(b=>{
   b.ax={X:new THREE.Vector3(),Y:new THREE.Vector3(),Z:new THREE.Vector3()}; b.axv={X:new THREE.Vector3(),Y:new THREE.Vector3(),Z:new THREE.Vector3()};
   const g=new THREE.Group(), tilt=new THREE.Group();   // tilt group: oriented every frame from orientAxes (axis + spin)
   g.add(tilt);
-  const tex=b.look.model?null:TEX[b.look.tex]();
-  const mat=b.category==='star'?new THREE.MeshBasicMaterial({map:tex}):new THREE.MeshStandardMaterial({map:tex,roughness:1,metalness:0});
+  const tex=b.look.model||b.look.star?null:TEX[b.look.tex]();
+  const mat=b.look.star?starMaterial(b.look.star):new THREE.MeshStandardMaterial({map:tex,roughness:1,metalness:0});
   const mesh=new THREE.Mesh(new THREE.SphereGeometry(b.phys.r*KM,72,48),mat);
   mesh.userData.id=b.id; tilt.add(mesh); meshes.push(mesh);
   if(b.look.model==='sat'){mesh.material.visible=false;tilt.add(satModel(b.phys.r*KM));}   // sphere = invisible click target
@@ -275,13 +396,10 @@ OBJECTS.forEach(b=>{
     const ring=new THREE.Mesh(geo,b.ringMat);
     ring.rotation.x=-Math.PI/2; tilt.add(ring);
   }
-  if(b.category==='star'){
-    const c=document.createElement('canvas');c.width=c.height=256;const cg=c.getContext('2d');
-    const gr=cg.createRadialGradient(128,128,0,128,128,128);
-    gr.addColorStop(0,'rgba(255,200,110,1)');gr.addColorStop(.3,'rgba(255,160,60,.45)');gr.addColorStop(1,'rgba(255,120,30,0)');
-    cg.fillStyle=gr;cg.fillRect(0,0,256,256);
-    const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:.9}));
-    glow.scale.setScalar(b.phys.r*KM*5.5); g.add(glow);
+  if(b.look.star){   // halo/corona + spikes, both tinted with the star's colour and sized every frame in updateStars()
+    b.halo=new THREE.Mesh(CORONA_GEO,coronaMaterial(b.look.star)); b.halo.frustumCulled=false;   // billboard in its vertex shader
+    b.spikes=new THREE.Sprite(new THREE.SpriteMaterial({map:SPIKE_TEX,color:new THREE.Color(...starRGB(b.look.star.teff,2.6)),blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));
+    g.add(b.halo,b.spikes);
   }
   if(b.features.guides)buildGuides(b);
   // orbit line: sampled from the ephemeris (planets: heliocentric path over one period; Moon: geocentric path, rebuilt as time moves)
@@ -361,11 +479,50 @@ function trickle(){const o=OBJECTS.find(x=>!x.photoState&&x.look.photoFile);if(o
 OBJECTS.forEach(o=>{if(o.look.photoVar)ensurePhoto(o);});   // Earth: data URI is already loaded by index.html
 setTimeout(trickle,1500);
 
-// stars (follow the camera so they stay at infinity)
-const starPos=new Float32Array(3500*3), sr=rng(5);
-for(let i=0;i<3500;i++){const u=sr()*2-1,t=sr()*Math.PI*2,s=Math.sqrt(1-u*u);starPos[i*3]=s*Math.cos(t)*5e7;starPos[i*3+1]=u*5e7;starPos[i*3+2]=s*Math.sin(t)*5e7;}
-const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(starPos,3));
-const stars=new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:1.4,sizeAttenuation:false,transparent:true,opacity:.8,depthWrite:false}));
+/* ---------- real sky backdrop ----------
+   Yale Bright Star Catalogue (9,096 stars, V <= ~6.5) from data/sky.js (built by tools/build-sky.js): J2000 positions, so the constellations
+   are where they really are (the whole scene is ecliptic, so the same eqj2three turn as the planets). Colour from B-V -> temperature
+   (Ballesteros) -> blackbody; size and brightness from the magnitude. Follows the camera so it stays at infinity. */
+const SKY_R=5e7;
+function skyData(){
+  const out={mag:[],col:[],pos:[]}, v=new THREE.Vector3();
+  const add=(ra,de,mag,bv)=>{
+    eqj2three(Math.cos(de)*Math.cos(ra)*SKY_R,Math.cos(de)*Math.sin(ra)*SKY_R,Math.sin(de)*SKY_R,v); out.pos.push(v.x,v.y,v.z); out.mag.push(mag);
+    out.col.push(...starRGB(4600*(1/(.92*bv+1.7)+1/(.92*bv+.62))));
+  };
+  if(window.SKY_DATA){
+    const bin=atob(window.SKY_DATA);
+    for(let i=0;i+5<bin.length;i+=6){const k=j=>bin.charCodeAt(i+j);
+      add((k(0)|k(1)<<8)/65535*Math.PI*2,((k(2)|k(3)<<8)/65535-.5)*Math.PI,k(4)/20-2,k(5)===255?.6:k(5)/100-.5);}
+  }else{   // catalogue missing: random sky
+    const r=rng(5); for(let i=0;i<3500;i++)add(r()*Math.PI*2,Math.asin(r()*2-1),4.5+r()*2,.2+r()*1.2);
+  }
+  return out;
+}
+const sky=skyData(), sg=new THREE.BufferGeometry();
+sg.setAttribute('position',new THREE.Float32BufferAttribute(sky.pos,3));
+sg.setAttribute('aMag',new THREE.Float32BufferAttribute(sky.mag,1));
+sg.setAttribute('aCol',new THREE.Float32BufferAttribute(sky.col,3));
+const skyMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:{uPx:{value:renderer.getPixelRatio()}},
+  vertexShader:`#include <common>
+#include <logdepthbuf_pars_vertex>
+attribute float aMag; attribute vec3 aCol; uniform float uPx; varying vec3 vC; varying float vB;
+void main(){
+  vC=aCol; vB=clamp(1.25-(aMag+1.5)*.12,.4,1.);
+  gl_PointSize=(2.6+max(6.5-aMag,0.)*1.0)*uPx;
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+  #include <logdepthbuf_vertex>
+}`,
+  fragmentShader:`#include <common>
+#include <logdepthbuf_pars_fragment>
+varying vec3 vC; varying float vB;
+void main(){
+  #include <logdepthbuf_fragment>
+  float d=length(gl_PointCoord-.5)*2.;
+  float a=(exp(-d*d*7.)*.95+exp(-d*3.2)*.22)*(1.-smoothstep(.8,1.,d))*vB;
+  gl_FragColor=vec4(mix(vec3(1.),vC,.7)*a,a);
+}`});
+const stars=new THREE.Points(sg,skyMat);
 stars.frustumCulled=false; scene.add(stars);
 
 /* ---------- layouts ----------
@@ -643,6 +800,9 @@ document.querySelectorAll('#modes button').forEach(x=>x.addEventListener('click'
 const frameSel=document.getElementById('frameSel');
 frameSel.addEventListener('change',()=>setFrame(frameSel.value));
 document.getElementById('speed').addEventListener('change',e=>S.speed=+e.target.value);
+// a browser can restore stale form values (reload / Back): force every control to the state the app really starts in
+speedSel.value=String(S.speed); frameSel.value=S.frame;
+[['chkAxis','guides'],['chkTerm','term'],['chkOrb','orbits'],['chkLbl','labels']].forEach(([id,k])=>{document.getElementById(id).checked=!!S[k];});
 document.getElementById('chkAxis').addEventListener('change',e=>S.guides=e.target.checked);
 document.getElementById('chkTerm').addEventListener('change',e=>S.term=e.target.checked);
 document.getElementById('chkOrb').addEventListener('change',e=>S.orbits=e.target.checked);
@@ -723,6 +883,19 @@ function updateLabels(){
   });
 }
 
+// star surfaces and corona animate on the real clock (independent of the simulated date / time speed);
+// halo = the disc's 6 radii wide, but never smaller than glowPx on screen; spikes fade out once the disc is resolved
+function updateStars(now){
+  STAR_MATS.forEach(m=>{m.uniforms.uTime.value=now*.001;});
+  const wpp=2*fovTan()/window.innerHeight;   // world units per pixel, per unit of distance
+  OBJECTS.forEach(b=>{
+    if(!b.halo||!b.group.visible)return;
+    const R=b.phys.r*KM, d=tmpA.copy(b.pos).applyQuaternion(root.quaternion).add(root.position).distanceTo(camera.position), px=Math.max(d,R*.05)*wpp;
+    const half=Math.max(R*3,px*b.look.star.glowPx*.5), u=b.halo.material.uniforms;
+    u.uHalf.value=half; u.uDisc.value=R/half; u.uRes.value=Math.max(0,Math.min(1,(R/px-6)/20)); u.uTime.value=now*.001;
+    b.spikes.scale.setScalar(px*b.look.star.glowPx*3); b.spikes.material.opacity=Math.max(0,1-R/px/12);
+  });
+}
 function frame(now){
   const dt=Math.min(.1,(now-last)/1000);last=now;
   S.ms=Math.min(MAX_MS,Math.max(MIN_MS,S.ms+dt*S.speed*DAY_MS));
@@ -766,6 +939,7 @@ function frame(now){
 
   controls.update();
   stars.position.copy(camera.position);
+  updateStars(now);
 
   // orbit lines
   const cdist=camera.position.length(), op=.5*(1-e)*(S.orbits?1:0);

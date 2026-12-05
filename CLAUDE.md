@@ -44,7 +44,19 @@ Static site, no bundler. three.js r128 and OrbitControls are vendored as classic
   (`o.stale`) when the date is >45 days from the TLE epoch. Drawn as a small 3D marker (`look.model 'sat'`) at real size, hence camera near = 1e-5.
 - **Zoom toward the hovered object:** wheel-zooming in over another object calls `retarget(id)` (focus glides, camera distance kept via `tween.keepDist`);
   `pickNear` uses the projected label positions. Hover highlights the label.
-- **Textures** are procedural canvas textures (`TEX`) for everything except Earth, which uses NASA Blue Marble (public
+- **Stars** (`look.star = {teff, spots, gran, limb, glowPx}`, see `starMaterial`): shader surface (no texture) with blackbody colour from `teff`,
+  a warp-flowed, churning simplex-noise granulation, starspots in latitude bands that drift/shear (differential rotation), limb darkening stronger in blue.
+  Plus per star: `b.halo` = camera-facing quad with the corona shader (`coronaMaterial`: smooth glow + wandering streamers;
+  works in star radii, `uRes` fades the structure out when the disc is a few px) and `b.spikes` =
+  diffraction-cross sprite. Both are resized every frame by `updateStars`: the halo is 6 radii wide when resolved, never smaller than `glowPx` on screen;
+  the spikes fade out as the disc resolves. **All star motion runs on the real clock (`uTime`), not the simulated date**, so it keeps moving when paused.
+  A new star is just an `OBJECTS` entry with `look.star`.
+  **Parked:** `js/experiments/star-flares.js` holds the removed 3D flare / "flare fur" system (not loaded; header explains how to re-integrate: 11 hooks + body). It looked
+  cool but not like the real Sun. Do not delete it: it is meant to be improved later.
+- **Sky backdrop:** real Yale Bright Star Catalogue (9,096 stars) packed by `tools/build-sky.js` into `data/sky.js` (`window.SKY_DATA`, base64, 6 bytes/star);
+  J2000 positions via `eqj2three`, colour from B-V -> temperature -> `starRGB`, point size/brightness from magnitude (`skyMat`). Not precessed to the sim date.
+  Falls back to random stars if the file is missing.
+- **Textures** are procedural canvas textures (`TEX`) for everything except stars (shader) and Earth, which uses NASA Blue Marble (public
   domain, Wikimedia Commons "Whole world - land and oceans.jpg", 3840x1920) embedded as a base64 data URI in
   `textures/earth-texture.js`. A data URI (not a .jpg file) because Chrome blocks `file://` images as WebGL textures
   (CORS taint). The procedural Earth stays as fallback until it loads.
