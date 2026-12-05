@@ -2,7 +2,7 @@
 
 Decisions: sun-locked is the default frame when focusing a planet (switchable to inertial); manmade objects use a bundled,
 dated TLE snapshot (offline); CC BY attribution is acceptable for textures (show an attribution line in the UI).
-Constraint: must keep working from `file://` (no ES modules, no bundler: classic scripts sharing one namespace).
+Constraint (changed): `file://` support is dropped; the site is built with Astro (see Phase 7). The explorer itself still runs as classic scripts from `public/`.
 
 ## Reference frame (design)
 All data, orbits, layouts and tilts live in the J2000 ecliptic frame (Y = ecliptic north). The *frame* is a view setting:
@@ -41,6 +41,22 @@ Frames: `inertial` (ecliptic), `sun-locked` (co-rotating with the focus-Sun line
 
 ## Phase 6: Code structure
 - [ ] Split main.js into data / model / frames / ui / render as classic scripts on one namespace.
+
+## Phase 7: Astro, multilingual content pages
+Decisions: Astro (static, per-object SEO URLs `/<id>/`, `/<lang>/<id>/`); languages en, de, es, fr, id, pt; no native reviewers for now (we translate
+ourselves; machine-drafted text stays flagged); `file://` dropped; localised slugs deferred (ids are used as slugs).
+- [x] Move explorer into `public/` unchanged; Astro scaffold, catch-all route, i18n routing (en unprefixed), base layout, header/footer, language switcher.
+- [x] Content schema (zod): `objects/<id>/data.yml` (facts, missions, related, sources) + `text/<id>/<locale>.yml` (name, summary, markdown sections); build-time cross-reference checks.
+- [x] Object page template: hero, key facts, table of contents, sections only when content exists, "Compared to Earth", mission timeline, related cards, sources, JSON-LD.
+- [x] SEO: canonical + hreflang, `noindex` for English fallbacks under other locales, objects index, crawlable links from the explorer.
+- [x] Pilot content (en only): Sun (stub), Earth, Moon, ISS. Explorer: "Read more" link in the info panel, `/#focus=<id>` deep link.
+- [x] GitHub Pages workflow (needs repo Settings > Pages > Source = "GitHub Actions").
+- [ ] **Decide the section -> object type mapping** (which of the 11 sections apply to star / planet / moon / manmade / unknown), then enforce it in the validator.
+- [ ] Extract the explorer's hard-coded English strings (`main.js`: info panel, readouts, labels' type text) into `ui.*.json`; then translate the UI (de, es, fr, id, pt).
+- [ ] Translation status script (hash of the English source per key -> missing / stale / draft), glossary (`i18n/glossary.yml`), AI-drafted translations flagged `draft`.
+- [ ] Sitemap (only indexable pages), og:image, 404 page, localised slugs.
+- [ ] Validator: object ids in `src/content` vs `OBJECTS` in `main.js`; derive radius/orbit facts from the shared data instead of duplicating them.
+- [ ] Phase 6 (split `main.js` into ES modules) is now unblocked since `file://` is gone.
 
 ### Phase 0 notes
 - Registry lives at the top of `js/main.js` (`OBJECTS`, `CATEGORIES`, `byId`, `typeLabel`). `state.visible` / `state.trail` are already honoured by

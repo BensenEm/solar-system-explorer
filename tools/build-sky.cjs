@@ -1,10 +1,10 @@
-// Builds data/sky.js (the real-sky backdrop) from the Yale Bright Star Catalogue, 5th ed. (bsc5.dat.gz,
-// http://tdc-www.harvard.edu/catalogs/bsc5.dat.gz). Usage: node tools/build-sky.js <path to bsc5.dat.gz> [out=data/sky.js]
+// Builds public/data/sky.js (the real-sky backdrop) from the Yale Bright Star Catalogue, 5th ed. (bsc5.dat.gz,
+// http://tdc-www.harvard.edu/catalogs/bsc5.dat.gz). Usage: node tools/build-sky.cjs <path to bsc5.dat.gz> [out=public/data/sky.js]
 // Per star 6 bytes: RA u16 (0..360 deg), Dec u16 (-90..90 deg), V magnitude u8 ((V+2)*20), B-V u8 ((B-V+0.5)*100, 255 = unknown).
 // The file sets window.SKY_DATA = base64 string; js/main.js decodes it.
 const fs=require('fs'), zlib=require('zlib'), path=require('path');
-const src=process.argv[2], out=process.argv[3]||path.join(__dirname,'..','data','sky.js');
-if(!src){console.error('usage: node tools/build-sky.js <bsc5.dat.gz> [out]');process.exit(1);}
+const src=process.argv[2], out=process.argv[3]||path.join(__dirname,'..','public','data','sky.js');
+if(!src){console.error('usage: node tools/build-sky.cjs <bsc5.dat.gz> [out]');process.exit(1);}
 const lines=zlib.gunzipSync(fs.readFileSync(src)).toString('latin1').split('\n');
 const rows=[];
 for(const l of lines){
@@ -22,5 +22,5 @@ rows.forEach((r,i)=>{
   buf.writeUInt8(Math.max(0,Math.min(254,Math.round((r.vm+2)*20))),i*6+4);
   buf.writeUInt8(isNaN(r.bv)?255:Math.max(0,Math.min(254,Math.round((r.bv+.5)*100))),i*6+5);
 });
-fs.writeFileSync(out,'/* Yale Bright Star Catalogue (V<=~6.5, '+rows.length+' stars) packed by tools/build-sky.js */\nwindow.SKY_DATA="'+buf.toString('base64')+'";\n');
+fs.writeFileSync(out,'/* Yale Bright Star Catalogue (V<=~6.5, '+rows.length+' stars) packed by tools/build-sky.cjs */\nwindow.SKY_DATA="'+buf.toString('base64')+'";\n');
 console.log(rows.length+' stars, '+fs.statSync(out).size+' bytes -> '+out);

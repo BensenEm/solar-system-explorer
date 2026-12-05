@@ -1,0 +1,31 @@
+---
+import { DEFAULT_LOCALE, LOCALES, type Locale } from '../i18n/locales';
+import { loadAll } from '../lib/content';
+import Explorer from '../components/Explorer.astro';
+import ObjectsIndex from '../components/ObjectsIndex.astro';
+import ObjectPage from '../components/ObjectPage.astro';
+
+/**
+ * One catch-all route generates every page in every locale:
+ *   /                 explorer            /de/             ...
+ *   /objects/         object index        /de/objects/
+ *   /<object id>/     object page         /de/<object id>/
+ * English has no prefix (i18n.routing.prefixDefaultLocale = false).
+ */
+export async function getStaticPaths() {
+  const { objects } = await loadAll();
+  const routes = ['', 'objects', ...objects.map((o) => o.id)];
+  return LOCALES.flatMap((lang) =>
+    routes.map((route) => {
+      const path = [lang === DEFAULT_LOCALE ? '' : lang, route].filter(Boolean).join('/');
+      return { params: { path: path || undefined }, props: { lang, route } };
+    }),
+  );
+}
+
+const { lang, route } = Astro.props as { lang: Locale; route: string };
+---
+
+{route === '' && <Explorer lang={lang} />}
+{route === 'objects' && <ObjectsIndex lang={lang} />}
+{route !== '' && route !== 'objects' && <ObjectPage lang={lang} id={route} />}

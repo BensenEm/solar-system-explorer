@@ -69,6 +69,8 @@ body.nopanel #panelToggle svg{transform:rotate(180deg)}
 .cams button{border:1px solid var(--line);background:rgba(124,196,255,.14);color:var(--tx);border-radius:8px;font:inherit;font-size:12px;padding:5px 6px;cursor:pointer}
 .cams button.wide{grid-column:1/-1}
 .cams button:hover{background:rgba(124,196,255,.3)}
+#info .more{display:inline-block;margin:2px 0 6px;font-size:13px;color:var(--acc);text-decoration:none}
+#info .more:hover{text-decoration:underline}
 #info .leg{font-size:11px;line-height:1.9;color:var(--mut);margin:8px 0 0}
 #info .leg i{display:inline-block;width:10px;height:3px;border-radius:2px;vertical-align:middle;margin-right:4px}
 .opts{display:grid;gap:7px;border-top:1px solid var(--line);padding-top:10px;font-size:12.5px;color:var(--mut)}
@@ -111,3 +113,9 @@ dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
   #hint{display:none}
   #panel .credits{display:none}
 }
+.sitelinks{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}
+.sitelinks a{color:var(--acc);text-decoration:none}
+.sitelinks a:hover{text-decoration:underline}
+.sitelinks .langs{display:flex;gap:6px}
+.sitelinks .langs a{color:var(--mut);text-transform:uppercase}
+.sitelinks .langs a.on{color:#fff;font-weight:600}

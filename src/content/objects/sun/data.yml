@@ -1,0 +1,16 @@
+category: star
+status: stub
+updated: 2026-12-05
+facts:
+  radiusKm: { v: 695700, src: nasa-sun }
+  massKg: { v: 1.9885e30, src: nasa-sun }
+  gravityMs2: { v: 274.0, src: nasa-sun }
+  densityGcm3: { v: 1.408, src: nasa-sun }
+  escapeKms: { v: 617.6, src: nasa-sun }
+  meanTempK: { v: 5772, src: nasa-sun }
+related: [earth]
+sources:
+  - id: nasa-sun
+    title: NASA Sun Fact Sheet
+    url: https://nssdc.gsfc.nasa.gov/planetary/factsheet/sunfact.html
+    license: Public domain

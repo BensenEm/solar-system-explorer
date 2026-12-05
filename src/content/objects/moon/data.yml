@@ -1,0 +1,27 @@
+category: moon
+parent: earth
+status: draft
+updated: 2026-12-05
+facts:
+  radiusKm: { v: 1737.4, src: nasa-moon }
+  massKg: { v: 7.346e22, src: nasa-moon }
+  gravityMs2: { v: 1.62, src: nasa-moon }
+  densityGcm3: { v: 3.344, src: nasa-moon }
+  escapeKms: { v: 2.38, src: nasa-moon }
+  rotationPeriodH: { v: 655.7, src: nasa-moon }
+  orbitSemiMajorKm: { v: 384400, src: nasa-moon }
+  orbitPeriodDays: { v: 27.3217, src: nasa-moon }
+  orbitSpeedKms: { v: 1.022, src: nasa-moon }
+  eccentricity: { v: 0.0549, src: nasa-moon }
+  inclinationDeg: { v: 5.145, src: nasa-moon }
+missions:
+  - { id: luna-2, name: Luna 2, from: 1959, type: impactor, status: completed, agency: Soviet Union }
+  - { id: apollo-11, name: Apollo 11, from: 1969, type: crewed, status: completed, agency: NASA }
+  - { id: chandrayaan-3, name: Chandrayaan-3, from: 2023, type: lander, status: completed, agency: ISRO }
+  - { id: artemis-1, name: Artemis I, from: 2022, type: flyby, status: completed, agency: NASA }
+related: [earth]
+sources:
+  - id: nasa-moon
+    title: NASA Moon Fact Sheet
+    url: https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html
+    license: Public domain

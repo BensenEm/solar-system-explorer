@@ -1,0 +1,15 @@
+name: International Space Station
+subtype: Space station
+summary: The largest structure humans have built in space, a laboratory orbiting about 420 km above Earth that has been continuously crewed since 2000.
+sections:
+  overview: |
+    The International Space Station (ISS) is a research laboratory and home to a rotating crew of astronauts. It is about as long as a football field and is assembled from modules launched by the United States, Russia, Europe, Japan and Canada.
+
+    It circles Earth roughly every 93 minutes at about 28,000 km/h, so its crew sees around 16 sunrises and sunsets every day.
+  history: |
+    The first module, Zarya, was launched in November 1998, and the first long-term crew arrived on 2 November 2000. People have lived aboard without a break ever since.
+
+    The station is run by five space agencies: NASA, Roscosmos, ESA, JAXA and the Canadian Space Agency. It is currently planned to operate until about 2030.
+  mysteries: |
+    - **Can you see it?** Yes. When it passes overhead shortly after sunset or before sunrise it looks like a very bright star moving steadily across the sky.
+    - **Did you know?** Thin traces of atmosphere at that height slowly slow the station down, so it needs regular engine burns to stay in orbit.

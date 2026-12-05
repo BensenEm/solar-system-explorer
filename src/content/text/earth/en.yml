@@ -1,0 +1,25 @@
+name: Earth
+subtype: Terrestrial planet
+summary: The third planet from the Sun and the only place we know that has life. About 71% of its surface is covered by liquid water.
+sections:
+  overview: |
+    Earth is the largest of the four rocky planets and the only one with oceans of liquid water on its surface. It sits at just the right distance from the Sun for that water to stay liquid, and it is wrapped in an atmosphere that keeps the surface warm and shields it from harmful radiation.
+
+    Everything we know to be alive lives on this one world, and life has been present here for at least 3.5 billion years.
+  surface: |
+    Beneath the thin crust lies a rocky mantle, a liquid outer core of iron and nickel, and a solid inner core. The motion of the liquid core generates Earth's magnetic field, which deflects the solar wind.
+
+    The crust is broken into slowly moving tectonic plates. Their collisions raise mountains such as Everest, about 8.85 km above sea level, and their separation and sinking create ocean trenches, with the Challenger Deep in the Mariana Trench reaching nearly 11 km below the surface.
+  atmosphere: |
+    Earth's air is about 78% nitrogen and 21% oxygen, with roughly 1% argon and small amounts of water vapour and carbon dioxide. The oxygen comes almost entirely from living things.
+
+    Greenhouse gases trap part of the heat radiated from the surface. Without that effect Earth's average temperature would be around −18 °C instead of the present 15 °C.
+  history: |
+    Earth formed about 4.54 billion years ago from the disc of gas and dust around the young Sun. Greek scholars argued that it is round, and around 240 BC Eratosthenes estimated its circumference using shadows in two Egyptian cities.
+
+    In 1543 Copernicus published a model with the Earth orbiting the Sun. We first saw the whole planet from space in the 1960s and 70s: "Earthrise" from Apollo 8 in 1968 and the "Blue Marble" from Apollo 17 in 1972.
+  mysteries: |
+    - **How did life begin?** Nobody knows how chemistry became biology, or whether it happened more than once.
+    - **Where did the water come from?** Some of it may have arrived on asteroids and comets, some may have been here from the start.
+    - **Why is there a Moon?** The leading idea is that a Mars-sized body hit the young Earth and the debris formed the Moon.
+    - **Did you know?** Earth's magnetic poles flip at irregular intervals of hundreds of thousands of years. The last full reversal was about 780,000 years ago.

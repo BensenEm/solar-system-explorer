@@ -1,0 +1,49 @@
+---
+import Base from '../layouts/Base.astro';
+import { useT, hasUi } from '../i18n';
+import { LOCALES, type Locale } from '../i18n/locales';
+import { localePath } from '../lib/paths';
+import { CATEGORY_ORDER, loadAll, pickText } from '../lib/content';
+
+interface Props {
+  lang: Locale;
+}
+const { lang } = Astro.props;
+const t = useT(lang);
+const { objects } = await loadAll();
+const groups = CATEGORY_ORDER.map((c) => ({ c, items: objects.filter((o) => o.data.category === c) })).filter((g) => g.items.length);
+---
+
+<Base
+  title={`${t('objects.title')} – ${t('site.name')}`}
+  description={t('objects.intro')}
+  lang={lang}
+  route="objects"
+  available={LOCALES.filter((l) => hasUi(l))}
+  fallback={!hasUi(lang)}
+>
+  <div class="index">
+    <h1>{t('objects.title')}</h1>
+    <p class="lead">{t('objects.intro')}</p>
+    {
+      groups.map((g) => (
+        <section>
+          <h2>{t(`category.${g.c}`)}</h2>
+          <ul class="cards">
+            {g.items.map((o) => {
+              const { text } = pickText(o, lang);
+              return (
+                <li>
+                  <a class={`card cat-${g.c}`} href={localePath(lang, o.id)}>
+                    <b>{text.name}</b>
+                    <span>{text.subtype}</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))
+    }
+  </div>
+</Base>

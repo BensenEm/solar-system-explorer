@@ -1,0 +1,214 @@
+---
+import { marked } from 'marked';
+import Base from '../layouts/Base.astro';
+import { useT, hasUi } from '../i18n';
+import type { Locale } from '../i18n/locales';
+import { localePath, absoluteUrl } from '../lib/paths';
+import { availableLocales, loadAll, pickText } from '../lib/content';
+import { FACTS, formatFact, formatRatio } from '../lib/facts';
+import { SECTIONS } from '../lib/sections';
+
+interface Props {
+  lang: Locale;
+  id: string;
+}
+const { lang, id } = Astro.props;
+const t = useT(lang);
+const { byId } = await loadAll();
+const obj = byId.get(id)!;
+const { text, fallback } = pickText(obj, lang);
+const d = obj.data;
+
+const nameOf = (oid: string) => pickText(byId.get(oid)!, lang).text.name;
+const subtypeOf = (oid: string) => pickText(byId.get(oid)!, lang).text.subtype ?? '';
+const md = (s: string) => marked.parse(s, { async: false }) as string;
+
+// ---- which sections have content (no per-type mapping: an empty section is simply not shown) ----
+const factsIn = (group: string) => Object.entries(d.facts).filter(([k]) => FACTS[k].group === group);
+const earth = byId.get('earth');
+const compareRows =
+  id === 'earth' || !earth
+    ? []
+    : Object.entries(d.facts)
+        .filter(([k]) => FACTS[k].vsEarth && earth.data.facts[k])
+        .map(([k, f]) => ({ key: k, ratio: f.v / earth.data.facts[k].v }));
+
+const present: Record<string, boolean> = {
+  overview: !!text.sections.overview,
+  numbers: factsIn('numbers').length > 0,
+  compare: compareRows.length > 0,
+  orbit: factsIn('orbit').length > 0,
+  surface: !!text.sections.surface,
+  atmosphere: !!text.sections.atmosphere,
+  neighbours: d.related.length > 0,
+  exploration: d.missions.length > 0,
+  history: !!text.sections.history,
+  mysteries: !!text.sections.mysteries,
+  sources: d.sources.length > 0,
+};
+const sections = SECTIONS.filter((s) => present[s.id]);
+
+const KEY_FACTS = ['radiusKm', 'massKg', 'orbitPeriodDays', 'orbitPeriodMin', 'altitudeKm', 'lengthM'];
+const keyFacts = KEY_FACTS.filter((k) => d.facts[k]).slice(0, 4);
+
+const sourceTitle = (sid?: string) => d.sources.find((s) => s.id === sid)?.title;
+const date = new Intl.DateTimeFormat(lang, { dateStyle: 'long', timeZone: 'UTC' }).format(d.updated);
+const yearsLabel = (m: { from: number; to?: number; status: string }) =>
+  m.to ? t('object.missions.years', { from: m.from, to: m.to }) : m.status === 'active' ? t('object.missions.ongoing', { from: m.from }) : t('object.missions.year', { year: m.from });
+
+const route = id;
+const avail = availableLocales(obj);
+const url = absoluteUrl(Astro.site, localePath(lang, route));
+---
+
+<Base
+  title={`${text.name} – ${t('site.name')}`}
+  description={text.summary}
+  lang={lang}
+  route={route}
+  available={avail}
+  fallback={fallback}
+  type="article"
+  jsonLd={{
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: text.name,
+    description: text.summary,
+    inLanguage: lang,
+    dateModified: d.updated.toISOString().slice(0, 10),
+    mainEntityOfPage: url,
+    isPartOf: { '@type': 'WebSite', name: t('site.name'), url: absoluteUrl(Astro.site, localePath(lang)) },
+  }}
+>
+  <article class="hero">
+    <div class="crumbs">
+      <a href={localePath(lang, 'objects')}>{t('nav.objects')}</a> › {text.name}
+    </div>
+    <h1>{text.name}</h1>
+    <div class="tags">
+      <span class={`chip cat cat-${d.category}`}>{t(`categoryOne.${d.category}`)}</span>
+      {text.subtype && <span class="chip">{text.subtype}</span>}
+      {
+        d.parent && (
+          <a class="chip" href={localePath(lang, d.parent)}>
+            {t('object.parent', { name: nameOf(d.parent) })}
+          </a>
+        )
+      }
+    </div>
+    <p class="lead">{text.summary}</p>
+    <a class="btn" href={`${localePath(lang)}#focus=${id}`}>{t('object.openInExplorer')} →</a>
+
+    {fallback && <p class="notice warn">{t('object.fallback')}</p>}
+    {d.status === 'stub' && <p class="notice">{t('object.status.stub')}</p>}
+    {d.status === 'draft' && <p class="notice">{t('object.status.draft')}</p>}
+
+    {
+      keyFacts.length > 0 && (
+        <dl class="keyfacts">
+          {keyFacts.map((k) => (
+            <div>
+              <dt>{t(`fact.${k}`)}</dt>
+              <dd set:html={formatFact(lang, k, d.facts[k].v)} />
+            </div>
+          ))}
+        </dl>
+      )
+    }
+
+    <div class="layout">
+      <nav class="toc" aria-label={t('object.onThisPage')}>
+        <h2>{t('object.onThisPage')}</h2>
+        <ol>
+          {sections.map((s) => <li><a href={`#${s.id}`}>{t(`section.${s.id}`)}</a></li>)}
+        </ol>
+      </nav>
+
+      <div class="body">
+        {
+          sections.map((s) => (
+            <section class="sec" id={s.id}>
+              <h2>{t(`section.${s.id}`)}</h2>
+
+              {s.kind === 'prose' && <div class="prose" set:html={md(text.sections[s.id])} />}
+
+              {
+                s.kind === 'stats' && (
+                  <dl class="stats">
+                    {factsIn(s.id).map(([k, f]) => (
+                      <div title={sourceTitle(f.src)}>
+                        <dt>{t(`fact.${k}`)}</dt>
+                        <dd set:html={formatFact(lang, k, f.v)} />
+                      </div>
+                    ))}
+                  </dl>
+                )
+              }
+
+              {
+                s.kind === 'compare' && (
+                  <ul class="compare">
+                    {compareRows.map((r) => (
+                      <li class="row">
+                        <span>{t(`fact.${r.key}`)}</span>
+                        <span class="val">{t('object.vsEarth', { x: formatRatio(lang, r.ratio) })}</span>
+                        <span class="bar" aria-hidden="true">
+                          <i style={`width:${Math.max(1, Math.min(100, r.ratio * 100))}%`} />
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              }
+
+              {
+                s.kind === 'missions' && (
+                  <ol class="missions">
+                    {d.missions.map((m) => (
+                      <li>
+                        <div class="when">{yearsLabel(m)}{m.agency ? ` · ${m.agency}` : ''}</div>
+                        <span class="nm">{m.name}</span>
+                        <span class="pill">{t(`mission.type.${m.type}`)}</span>
+                        <span class={`pill ${m.status}`}>{t(`mission.status.${m.status}`)}</span>
+                        <p>{pickText(obj, lang).text.missions[m.id] ?? obj.texts.en!.missions[m.id]}</p>
+                      </li>
+                    ))}
+                  </ol>
+                )
+              }
+
+              {
+                s.kind === 'related' && (
+                  <ul class="cards">
+                    {d.related.map((rid) => (
+                      <li>
+                        <a class={`card cat-${byId.get(rid)!.data.category}`} href={localePath(lang, rid)}>
+                          <b>{nameOf(rid)}</b>
+                          <span>{subtypeOf(rid)}</span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              }
+
+              {
+                s.kind === 'sources' && (
+                  <ul class="sources">
+                    {d.sources.map((src) => (
+                      <li id={`src-${src.id}`}>
+                        <a href={src.url} rel="noopener">{src.title}</a>{' '}
+                        <span class="lic">· {t('object.sources.license', { license: src.license })}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              }
+            </section>
+          ))
+        }
+        <p class="dim" style="font-size:13px">{t('object.updated', { date })}</p>
+      </div>
+    </div>
+  </article>
+</Base>

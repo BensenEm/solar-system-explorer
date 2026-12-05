@@ -1,0 +1,122 @@
+---
+import SeoHead from './SeoHead.astro';
+import { useT, hasUi } from '../i18n';
+import { LOCALES, LOCALE_NAMES, type Locale } from '../i18n/locales';
+import { localePath } from '../lib/paths';
+import { loadAll, pickText } from '../lib/content';
+
+interface Props {
+  lang: Locale;
+}
+const { lang } = Astro.props;
+const t = useT(lang);
+const { objects } = await loadAll();
+const prefix = localePath(lang).replace(/\/$/, '');
+
+// Handed to public/js/main.js (classic script): which objects have a page, and the few translated strings it needs.
+const SSE = { lang, prefix, pages: objects.map((o) => o.id), t: { readMore: t('explorer.readMore') } };
+const credits = t('explorer.credits', {
+  solarSystemScope: '<a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a>',
+});
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <SeoHead
+      title={t('site.name')}
+      description={t('site.description')}
+      lang={lang}
+      route=""
+      available={LOCALES.filter((l) => hasUi(l))}
+      fallback={!hasUi(lang)}
+      jsonLd={{
+        '@context': 'https://schema.org',
+        '@type': 'WebApplication',
+        name: t('site.name'),
+        description: t('site.description'),
+        inLanguage: lang,
+        applicationCategory: 'EducationalApplication',
+      }}
+    />
+    <link rel="stylesheet" href="/css/style.css" />
+  </head>
+  <body>
+    <div id="stage"></div>
+    <div id="labels"></div>
+
+    <button id="panelToggle" aria-label={t('explorer.sidebarToggle')}><svg viewBox="0 0 16 16"><path d="M10 3L5 8l5 5"></path></svg></button>
+    <aside id="panel">
+      <h1>{t('site.name')}<small>{t('explorer.hint')}</small></h1>
+      <div class="seg" id="modes">
+        <button data-m="true" class="on">{t('explorer.mode.true')}</button>
+        <button data-m="line">{t('explorer.mode.line')}</button>
+        <button data-m="grid">{t('explorer.mode.grid')}</button>
+      </div>
+      <div id="list"></div>
+      <div class="datebox">
+        <div class="drow"><b id="dateTxt"></b><button id="btnNow">{t('explorer.now')}</button></div>
+        <input type="range" id="yearSl" min="0" max="1000" value="0" title={t('explorer.scrub')} />
+        <div class="seas">
+          <button data-s="mar_equinox">{t('explorer.season.mar')}</button>
+          <button data-s="jun_solstice">{t('explorer.season.jun')}</button>
+          <button data-s="sep_equinox">{t('explorer.season.sep')}</button>
+          <button data-s="dec_solstice">{t('explorer.season.dec')}</button>
+        </div>
+        <input type="date" id="dateIn" min="1700-01-01" max="2200-12-31" />
+      </div>
+      <div class="opts">
+        <label>{t('explorer.speed')}
+          <select id="speed" autocomplete="off">
+            <option value="0">{t('explorer.speed.paused')}</option>
+            <option value="0.0416667">{t('explorer.speed.hour')}</option>
+            <option value="0.25">{t('explorer.speed.6hours')}</option>
+            <option value="1">{t('explorer.speed.day')}</option>
+            <option value="5" selected>{t('explorer.speed.5days')}</option>
+            <option value="25">{t('explorer.speed.25days')}</option>
+            <option value="100">{t('explorer.speed.100days')}</option>
+          </select>
+        </label>
+        <label>{t('explorer.frame')}
+          <select id="frameSel" autocomplete="off">
+            <option value="sun" selected>{t('explorer.frame.sun')}</option>
+            <option value="inertial">{t('explorer.frame.inertial')}</option>
+            <option value="body">{t('explorer.frame.body')}</option>
+          </select>
+        </label>
+        <label>{t('explorer.opt.axis')} <input type="checkbox" id="chkAxis" checked autocomplete="off" /></label>
+        <label>{t('explorer.opt.term')} <input type="checkbox" id="chkTerm" checked autocomplete="off" /></label>
+        <label>{t('explorer.opt.orbits')} <input type="checkbox" id="chkOrb" checked autocomplete="off" /></label>
+        <label>{t('explorer.opt.labels')} <input type="checkbox" id="chkLbl" checked autocomplete="off" /></label>
+      </div>
+      <div class="sitelinks">
+        <a href={localePath(lang, 'objects')}>{t('nav.objects')} →</a>
+        <span class="langs">
+          {LOCALES.map((l) => <a href={localePath(l)} hreflang={l} lang={l} title={LOCALE_NAMES[l]} class={l === lang ? 'on' : ''}>{l}</a>)}
+        </span>
+      </div>
+      <div class="credits" set:html={credits} />
+    </aside>
+
+    <section id="info"></section>
+    <div id="hint">{t('explorer.hintLong')}</div>
+    <div id="fail"><div><h2>{t('explorer.noWebgl.title')}</h2><p style="color:#8f9bb9">{t('explorer.noWebgl.text')}</p></div></div>
+
+    <!-- Crawlable links to every object page (the 3D list is built by JavaScript). -->
+    <nav aria-label={t('nav.objects')} style="position:absolute;left:-9999px;top:0;width:1px;height:1px;overflow:hidden">
+      <ul>
+        {objects.map((o) => <li><a href={localePath(lang, o.id)}>{pickText(o, lang).text.name}</a></li>)}
+      </ul>
+    </nav>
+
+    <script is:inline define:vars={{ SSE }}>window.SSE = SSE;</script>
+    <script is:inline src="/vendor/three.min.js"></script>
+    <script is:inline src="/vendor/OrbitControls.js"></script>
+    <script is:inline src="/vendor/astronomy.browser.min.js"></script>
+    <script is:inline src="/vendor/satellite.min.js"></script>
+    <script is:inline src="/data/tle.js"></script>
+    <script is:inline src="/data/sky.js"></script>
+    <script is:inline src="/textures/earth-texture.js"></script>
+    <script is:inline src="/js/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,30 @@
+---
+import { LOCALES, LOCALE_NAMES, type Locale } from '../i18n/locales';
+import { localePath } from '../lib/paths';
+import type { T } from '../i18n';
+
+interface Props {
+  lang: Locale;
+  route: string;
+  t: T;
+}
+const { lang, route, t } = Astro.props;
+---
+
+<details class="langsw">
+  <summary aria-label={t('nav.language')}>
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M1.5 8h13M8 1.5c2 2 3 4 3 6.5s-1 4.500-3 6.500c-2-2-3-4-3-6.500s1-4.500 3-6.500z" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
+    {LOCALE_NAMES[lang]}
+  </summary>
+  <ul>
+    {
+      LOCALES.map((l) => (
+        <li>
+          <a href={localePath(l, route)} hreflang={l} lang={l} aria-current={l === lang ? 'true' : undefined}>
+            {LOCALE_NAMES[l]}
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</details>

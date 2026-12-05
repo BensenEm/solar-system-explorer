@@ -1,0 +1,16 @@
+category: manmade
+parent: earth
+status: draft
+updated: 2026-12-05
+facts:
+  lengthM: { v: 109, src: nasa-iss }
+  altitudeKm: { v: 420, src: nasa-iss }
+  orbitSpeedKms: { v: 7.66, src: nasa-iss }
+  orbitPeriodMin: { v: 92.9, src: nasa-iss }
+  inclinationDeg: { v: 51.64, src: nasa-iss }
+related: [earth]
+sources:
+  - id: nasa-iss
+    title: NASA International Space Station
+    url: https://www.nasa.gov/international-space-station/
+    license: Public domain (NASA)

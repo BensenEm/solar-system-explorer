@@ -1,0 +1,49 @@
+---
+import '../styles/site.css';
+import SeoHead from '../components/SeoHead.astro';
+import LanguageSwitcher from '../components/LanguageSwitcher.astro';
+import { useT } from '../i18n';
+import { localePath } from '../lib/paths';
+import type { Locale } from '../i18n/locales';
+
+interface Props {
+  title: string;
+  description: string;
+  lang: Locale;
+  route: string;
+  available: Locale[];
+  fallback?: boolean;
+  type?: 'website' | 'article';
+  jsonLd?: object;
+}
+const { lang, route, ...head } = Astro.props;
+const t = useT(lang);
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <SeoHead {...head} lang={lang} route={route} />
+  </head>
+  <body>
+    <a class="skip" href="#main">{t('nav.skip')}</a>
+    <header class="site">
+      <a class="brand" href={localePath(lang)}>
+        <span class="logo" aria-hidden="true"></span>
+        {t('site.name')}
+      </a>
+      <nav aria-label="Main">
+        <a href={localePath(lang)}>{t('nav.explorer')}</a>
+        <a href={localePath(lang, 'objects')}>{t('nav.objects')}</a>
+        <LanguageSwitcher lang={lang} route={route} t={t} />
+      </nav>
+    </header>
+    <main id="main">
+      <slot />
+    </main>
+    <footer class="site">
+      <p>{t('footer.about')}</p>
+      <p class="dim">{t('footer.translations')}</p>
+    </footer>
+  </body>
+</html>

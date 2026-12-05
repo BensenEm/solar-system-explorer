@@ -1,0 +1,23 @@
+category: planet
+parent: sun
+status: draft
+updated: 2026-12-05
+facts:
+  radiusKm: { v: 6371.0, src: nasa-earth }
+  massKg: { v: 5.9722e24, src: nasa-earth }
+  gravityMs2: { v: 9.80665, src: nasa-earth }
+  densityGcm3: { v: 5.514, src: nasa-earth }
+  escapeKms: { v: 11.186, src: nasa-earth }
+  meanTempK: { v: 288, src: nasa-earth }
+  rotationPeriodH: { v: 23.934, src: nasa-earth }
+  axialTiltDeg: { v: 23.44, src: nasa-earth }
+  orbitSemiMajorKm: { v: 149597870.7, src: nasa-earth }
+  orbitPeriodDays: { v: 365.256, src: nasa-earth }
+  orbitSpeedKms: { v: 29.78, src: nasa-earth }
+  eccentricity: { v: 0.0167, src: nasa-earth }
+related: [sun, moon, iss]
+sources:
+  - id: nasa-earth
+    title: NASA Earth Fact Sheet
+    url: https://nssdc.gsfc.nasa.gov/planetary/factsheet/earthfact.html
+    license: Public domain

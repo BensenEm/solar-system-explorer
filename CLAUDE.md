@@ -1,9 +1,28 @@
 # Project notes for Claude Code
 
-Static site, no bundler. three.js r128 and OrbitControls are vendored as classic scripts in `vendor/`
-(OrbitControls is the pre-r148 `examples/js` build, which needs the global `THREE`). Keep it working from `file://`.
+Astro static site (`npm run dev` -> http://localhost:5173, `npm run build` -> `dist/`). **`file://` is no longer supported** (dropped on purpose: a dev
+server is required). The 3D explorer is still the original classic-script app: three.js r128, OrbitControls (pre-r148 `examples/js` build, needs the
+global `THREE`), astronomy-engine and `js/main.js` live untouched in `public/` and are loaded with `<script is:inline>` by `src/components/Explorer.astro`.
+Asset URLs are root-absolute (`/textures/..`, `/vendor/..`) because the explorer is served under every locale prefix (`/`, `/de/`, ...).
 
-## Architecture (js/main.js, one IIFE)
+## Site structure (Astro, `src/`)
+- **Routes:** one catch-all `src/pages/[...path].astro` generates every page in every locale: `/` explorer, `/objects/` index, `/<id>/` object page;
+  non-English under `/<lang>/...` (en has no prefix). Locales: en, de, es, fr, id, pt (`src/i18n/locales.ts` + `astro.config.mjs`, keep in sync).
+- **Content = two collections per object** (`src/content.config.ts`, validated by zod; cross-references checked at build in `src/lib/content.ts`):
+  - `src/content/objects/<id>/data.yml`: language-neutral (category, parent, status stub|draft|reviewed, `facts` numbers, `missions`, `related`, `sources`).
+  - `src/content/text/<id>/<locale>.yml`: translatable (`name`, `subtype`, `summary`, markdown `sections.<id>`, `missions.<missionId>` notes).
+  - `<id>` must equal the object id in `OBJECTS` in `public/js/main.js` (not yet checked automatically).
+- **Sections** (the page "categories") are listed in `src/lib/sections.ts`; a section shows only when the object has content for it. The mapping of
+  sections to object types (star/planet/moon/manmade/unknown) is intentionally NOT defined yet. Numeric facts are registered in `src/lib/facts.ts`
+  (units, formatting via `Intl`, "vs Earth" flag); labels are UI strings.
+- **UI strings:** `src/i18n/ui.<locale>.json` (flat keys, `{placeholders}`); `useT(lang)` falls back to English per key. Only `ui.en.json` exists so far.
+- **Fallback / SEO:** a page whose locale has no UI dictionary or no text is rendered in English, marked `noindex`, canonical -> the English URL, and
+  excluded from hreflang (`SeoHead.astro`, `availableLocales`). Adding a translation = add the files; it becomes indexable automatically.
+- **Explorer <-> pages:** `window.SSE` (injected by `Explorer.astro`) gives `main.js` the locale prefix, the ids that have pages and a few strings; the info
+  panel shows a "Read more" link. Object pages link back with `/#focus=<id>` (handled at the end of `main.js`). The explorer's own dynamic strings
+  (labels, info panel rows, readouts) are still hard-coded English in `main.js`: extracting them is the next i18n step.
+
+## Architecture (public/js/main.js, one IIFE)
 - **Units:** 1 scene unit = 1,000 km. Real radii (`r`, km) and orbit radii (`a`, km) live in the `BODIES` array.
 - **Huge dynamic range** (Moon ~1.7 units up to Pluto's orbit ~5.9e6 units) is handled by:
   - `logarithmicDepthBuffer: true`, camera near 0.01 / far 1e8.
@@ -56,7 +75,7 @@ Static site, no bundler. three.js r128 and OrbitControls are vendored as classic
   works in star radii, `uRes` fades the structure out when the disc is a few px) and `b.spikes` = diffraction-cross sprite, resized every frame by `updateStars`.
   **All star motion runs on the real clock (`uTime`), not the simulated date**, so it keeps moving when paused. A new star is just an `OBJECTS` entry with `look.star`.
   **Parked:** `js/experiments/star-flares.js` holds the removed 3D flare / "flare fur" system (not loaded; header explains how to re-integrate: 11 hooks + body). Do not delete it: it is meant to be improved later.
-- **Sky backdrop:** real Yale Bright Star Catalogue (9,096 stars) packed by `tools/build-sky.js` into `data/sky.js` (`window.SKY_DATA`, base64, 6 bytes/star);
+- **Sky backdrop:** real Yale Bright Star Catalogue (9,096 stars) packed by `tools/build-sky.cjs` into `data/sky.js` (`window.SKY_DATA`, base64, 6 bytes/star);
   J2000 positions via `eqj2three`, colour from B-V -> temperature -> `starRGB`, point size/brightness from magnitude (`skyMat`). Not precessed to the sim date.
   Falls back to random stars if the file is missing.
 - **Textures** are procedural canvas textures (`TEX`) for everything except stars (shader) and Earth, which uses NASA Blue Marble (public

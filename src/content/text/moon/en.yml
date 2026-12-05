@@ -1,0 +1,29 @@
+name: Moon
+subtype: Natural satellite
+summary: Earth's only natural satellite, a quarter of Earth's width and the only other world humans have walked on.
+sections:
+  overview: |
+    The Moon is the fifth-largest moon in the solar system and, compared with its planet, the largest of them all: its diameter is about 27% of Earth's. It is tidally locked, so the same face always points toward us.
+
+    Between 1969 and 1972 twelve astronauts walked on its surface, and it is still the only world beyond Earth that people have visited.
+  surface: |
+    The dark patches you can see with the naked eye are the maria, vast plains of ancient lava. The bright highlands are older and covered in craters. The far side has far fewer maria and a thicker crust, and holds the South Pole–Aitken basin, an impact scar about 2,500 km across.
+
+    The surface is covered by regolith, a layer of fine dust and broken rock made by billions of years of impacts.
+  atmosphere: |
+    The Moon has no real atmosphere, only a trace of gas, so there is no weather and no wind, and the sky is black even at noon. Without air to spread the heat, surface temperatures swing from roughly −170 °C at night to about 120 °C in sunlight.
+
+    Some craters near the poles never see sunlight and hold water ice, which was confirmed in 2009 when NASA's LCROSS probe hit one.
+  history: |
+    The leading theory says the Moon formed about 4.5 billion years ago when a Mars-sized body struck the young Earth. Galileo was among the first to study it through a telescope in 1609. The Soviet Luna 3 probe photographed the far side for the first time in 1959.
+
+    Apollo 11 landed on 20 July 1969, and the six Apollo landings brought back about 382 kg of rock and soil.
+  mysteries: |
+    - **Why do the two sides differ?** The near side has big lava plains and the far side almost none, and scientists are still debating why.
+    - **How much water is there?** The amount of ice in the polar craters decides whether future bases could use it.
+    - **Did you know?** The Moon drifts away from Earth by about 3.8 cm every year.
+missions:
+  luna-2: The first human-made object to reach the Moon, deliberately crashed onto its surface in September 1959.
+  apollo-11: Neil Armstrong and Buzz Aldrin walked on the surface on 20 July 1969 while Michael Collins orbited above.
+  chandrayaan-3: India's lander touched down in August 2023 near the south pole, closer to it than any earlier soft landing.
+  artemis-1: An uncrewed test flight of NASA's Orion capsule that looped around the Moon in late 2022.

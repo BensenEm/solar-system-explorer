@@ -1,0 +1,42 @@
+---
+import { DEFAULT_LOCALE, LOCALES, OG_LOCALE, type Locale } from '../i18n/locales';
+import { absoluteUrl, localePath } from '../lib/paths';
+
+interface Props {
+  title: string;
+  description: string;
+  lang: Locale;
+  /** route without locale prefix: '' | 'objects' | '<object id>' */
+  route: string;
+  /** locales that have a real translation of this page (others are English fallbacks) */
+  available: Locale[];
+  /** this page is an English fallback shown under another locale: keep it out of search indexes */
+  fallback?: boolean;
+  type?: 'website' | 'article';
+  jsonLd?: object;
+}
+const { title, description, lang, route, available, fallback = false, type = 'website', jsonLd } = Astro.props;
+const site = Astro.site;
+const self = absoluteUrl(site, localePath(lang, route));
+// A fallback page is a duplicate of the English one: point its canonical there.
+const canonical = fallback ? absoluteUrl(site, localePath(DEFAULT_LOCALE, route)) : self;
+---
+
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>{title}</title>
+<meta name="description" content={description} />
+<link rel="canonical" href={canonical} />
+{fallback && <meta name="robots" content="noindex, follow" />}
+{
+  available.map((l) => <link rel="alternate" hreflang={l} href={absoluteUrl(site, localePath(l, route))} />)
+}
+<link rel="alternate" hreflang="x-default" href={absoluteUrl(site, localePath(DEFAULT_LOCALE, route))} />
+<meta property="og:type" content={type} />
+<meta property="og:title" content={title} />
+<meta property="og:description" content={description} />
+<meta property="og:url" content={self} />
+<meta property="og:locale" content={OG_LOCALE[lang]} />
+{LOCALES.filter((l) => l !== lang && available.includes(l)).map((l) => <meta property="og:locale:alternate" content={OG_LOCALE[l]} />)}
+<meta name="twitter:card" content="summary" />
+{jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
