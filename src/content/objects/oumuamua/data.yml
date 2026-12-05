@@ -1,0 +1,19 @@
+category: unknown
+parent: sun
+status: draft
+updated: 2026-12-05
+facts:
+  lengthM: { v: 230, src: meech-2017 }
+  perihelionAu: { v: 0.2559, src: jpl-sbdb }
+  eccentricity: { v: 1.2011, src: jpl-sbdb }
+  inclinationDeg: { v: 122.74, src: jpl-sbdb }
+related: [sun]
+sources:
+  - id: jpl-sbdb
+    title: NASA/JPL Small-Body Database, 1I/ʻOumuamua (orbit solution 16)
+    url: https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=1I
+    license: NASA/JPL data, free to use with credit
+  - id: meech-2017
+    title: Meech et al. 2017, "A brief visit from a red and extremely elongated interstellar asteroid", Nature 552, 378
+    url: https://doi.org/10.1038/nature25020
+    license: Cited, not reproduced

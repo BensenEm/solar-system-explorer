@@ -1,0 +1,20 @@
+name: ʻOumuamua
+subtype: Interstellar object
+summary: The first known visitor from another star system, a small, oddly elongated rock found in 2017 that is now leaving the solar system for good.
+sections:
+  overview: |
+    ʻOumuamua (formally 1I/2017 U1) is the first object ever observed that came from outside the solar system. Robert Weryk spotted it on 19 October 2017 in images from the Pan-STARRS1 telescope on Haleakalā, Hawaii, when it was already on its way out. Its name is Hawaiian and roughly means "a messenger from afar arriving first".
+
+    Unlike every planet and asteroid that orbits the Sun, it is not bound to it. Its path is a hyperbola, so it passes the Sun once and never returns.
+  surface: |
+    Its brightness changed by a factor of about ten every 8 hours or so as it tumbled, which means it is very elongated: roughly 230 m long and only about 35 m wide, though its true shape is uncertain and a flat, pancake-like shape also fits. In the 3D explorer it is drawn as a 6.5:1 cigar to match that estimate.
+
+    Its surface looked red, like some dark, sun-baked bodies in our own solar system.
+  history: |
+    ʻOumuamua came within 0.26 AU of the Sun, well inside Mercury's orbit, on 9 September 2017, and passed Earth at about 24 million km on 14 October. Telescopes followed it as it faded until January 2018, when it became too faint to measure.
+
+    It is moving at about 26 km/s relative to the Sun, far faster than the solar system can hold on to, and it will never come back.
+  mysteries: |
+    - **Where did it come from?** Its path points back towards the constellation Lyra, but stars move, so nobody knows its home star.
+    - **Why did it speed up?** After leaving the Sun it accelerated slightly more than gravity alone explains, yet no gas or dust tail was seen. Outgassing of hidden ice is one proposal. A few researchers have suggested it could be artificial, but most astronomers think it is a natural object.
+    - **Did you know?** A second interstellar object, the comet 2I/Borisov, was found in 2019.

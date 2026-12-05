@@ -23,6 +23,7 @@ export const FACTS: Record<string, FactDef> = {
   lengthM: { group: 'numbers', unit: 'm', fmt: 'num' },
   orbitSemiMajorKm: { group: 'orbit', unit: 'km', fmt: 'num' },
   altitudeKm: { group: 'orbit', unit: 'km', fmt: 'num' },
+  perihelionAu: { group: 'orbit', unit: 'AU', fmt: 'num' },
   orbitPeriodDays: { group: 'orbit', unit: 'd', fmt: 'num' },
   orbitPeriodMin: { group: 'orbit', unit: 'min', fmt: 'num' },
   orbitSpeedKms: { group: 'orbit', unit: 'km/s', fmt: 'num' },

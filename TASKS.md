@@ -37,7 +37,8 @@ Frames: `inertial` (ecliptic), `sun-locked` (co-rotating with the focus-Sun line
 - [x] Galilean moons (astronomy-engine, tidally locked); dwarf planets Ceres, Eris, Haumea, Makemake (Kepler elements from JPL SBDB, epoch JD 2461200.5; procedural textures, pole unknown -> no guides).
 - [ ] Moons of Mars (Phobos, Deimos) and Saturn (Titan...) need orbital elements; asteroid + Kuiper belts (needs real data, e.g. an SBDB sample).
 - [ ] Manmade: ISS, Hubble, Tiangong, probes (Voyager, JWST, Parker). TLE snapshot via satellite.js. No Starlink.
-- [ ] Unknown: Planet Nine (hypothetical), 'Oumuamua, Borisov.
+- [x] 'Oumuamua (hyperbolic orbit from JPL SBDB, elongated shape, page `/oumuamua/`). Sidebar: manmade + unknown merged into "Others".
+- [ ] Unknown: Planet Nine (hypothetical), 2I/Borisov (hyperbolic orbit support exists now: add an `interstellar()` entry with its JPL elements).
 
 ## Phase 6: Code structure
 - [ ] Split main.js into data / model / frames / ui / render as classic scripts on one namespace.

@@ -17,7 +17,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:14px/1.
 .lbl.hover.notxt .txt{display:block}
 .lbl.focus .txt{color:#fff;background:rgba(40,90,160,.65)}
 
-aside#panel{position:fixed;top:12px;left:12px;bottom:12px;width:230px;display:flex;flex-direction:column;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;backdrop-filter:blur(8px)}
+aside#panel{position:fixed;top:12px;left:12px;bottom:12px;width:var(--pw,230px);display:flex;flex-direction:column;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;backdrop-filter:blur(8px)}
 h1{font-size:15px;margin:0;font-weight:650;letter-spacing:.2px}
 h1 small{display:block;font-weight:400;color:var(--mut);font-size:12px;margin-top:2px}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);background:rgba(255,255,255,.06);border-radius:9px;padding:3px;gap:3px}
@@ -32,8 +32,14 @@ h1 small{display:block;font-weight:400;color:var(--mut);font-size:12px;margin-to
 #list .go{flex:1;min-width:0;display:flex;align-items:center;gap:10px;text-align:left;padding:6px 8px}
 #list .sw{width:14px;height:14px;border-radius:50%;flex:none;box-shadow:inset -3px -3px 5px rgba(0,0,0,.35)}
 #list .sw.sp{background:conic-gradient(#7cc4ff,#fff,#7cc4ff);box-shadow:none}
-#list .nm{flex:1;font-size:13.5px;white-space:nowrap}
-#list .sb{color:var(--mut);font-size:11.5px;white-space:nowrap}
+#list .nm{flex:1 0 auto;font-size:13.5px;white-space:nowrap}
+#list .par{margin-left:3px;font-size:9.5px;letter-spacing:.7px;text-transform:uppercase;color:#6fb0ff}   /* planet a moon belongs to */
+#panelGrip{position:absolute;top:0;bottom:0;right:-6px;width:12px;cursor:col-resize;touch-action:none;z-index:3}
+#panelGrip::after{content:"";position:absolute;left:4px;top:50%;width:4px;height:48px;margin-top:-24px;border-radius:2px;background:rgba(150,175,255,.28);transition:background .15s}
+#panelGrip:hover::after,body.resizing #panelGrip::after{background:var(--acc)}
+body.resizing{cursor:col-resize;user-select:none}
+body.resizing aside#panel,body.resizing #panelToggle{transition:none}
+#list .sb{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--mut);font-size:11.5px;white-space:nowrap}   /* names stay whole; this shrinks first on a narrow sidebar */
 #list .tg{flex:none;width:24px;height:24px;padding:4px;border-radius:6px;color:var(--mut);opacity:.35}
 #list .tg:hover{background:rgba(255,255,255,.1);opacity:1}
 #list .tg.on{color:var(--acc);opacity:1}
@@ -49,7 +55,7 @@ h1 small{display:block;font-weight:400;color:var(--mut);font-size:12px;margin-to
 #list .cat-h .fold svg{width:12px;height:12px;fill:none;stroke:var(--mut);stroke-width:1.6;transition:transform .15s;transform:rotate(90deg)}
 #list .cat.folded .fold svg{transform:none}
 #list .cat.folded .cat-body{display:none}
-#panelToggle{position:fixed;z-index:5;top:20px;left:248px;width:26px;height:26px;padding:5px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--tx);cursor:pointer;backdrop-filter:blur(8px);transition:left .25s}
+#panelToggle{position:fixed;z-index:5;top:20px;left:calc(var(--pw,230px) + 18px);width:26px;height:26px;padding:5px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--tx);cursor:pointer;backdrop-filter:blur(8px);transition:left .25s}
 #panelToggle svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .25s}
 #panelToggle:hover{background:rgba(124,196,255,.3)}
 aside#panel{transition:transform .25s}
@@ -58,6 +64,15 @@ body.nopanel #panelToggle{left:12px}
 body.nopanel #panelToggle svg{transform:rotate(180deg)}
 .datebox{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:10px;font-size:12.5px;color:var(--mut)}
 .datebox .drow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.datebox .btns{display:flex;gap:6px;flex:none}
+.datebox b{line-height:1.3}
+.datebox .spd{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.datebox .spd select{background:#0e1428;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:3px 6px;font:inherit}
+.datebox .more{display:grid;gap:6px}
+.datebox.compact .more,.datebox.compact #btnNow{display:none}
+.datebox .fold svg{transition:transform .2s}
+.datebox.compact .fold svg{transform:rotate(-90deg)}
+.datebox button.ico{display:inline-flex;align-items:center;justify-content:center;width:28px;padding:3px 0}
 .datebox b{color:var(--tx);font-weight:600;font-variant-numeric:tabular-nums}
 .datebox button{border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--tx);border-radius:7px;font:inherit;font-size:12px;padding:3px 8px;cursor:pointer}
 .datebox button:hover{background:rgba(124,196,255,.2)}
@@ -97,17 +112,17 @@ dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 @media (max-width:820px){
   aside#panel{top:8px;left:8px;right:8px;bottom:auto;width:auto;padding:8px;gap:6px}
   h1{display:none}
-  /* keep time controls reachable on phones: date + Now, and the speed menu; the rest stays desktop-only */
-  .datebox{padding-top:6px;gap:0}
-  .datebox>:not(.drow){display:none}
-  .opts{padding-top:6px;gap:0}
-  .opts label:not(:first-child){display:none}
+  /* keep time controls reachable on phones: date, play/pause, Now and the speed menu; the rest stays desktop-only */
+  .datebox{padding-top:6px;gap:4px}
+  .datebox .more,.datebox button.fold{display:none}
+  .datebox.compact #btnNow{display:inline-flex}
+  .opts{display:none}
   #list{flex-direction:row;overflow-x:auto;margin:0;padding:0}
   #list .row{flex:none}
   #list .go{padding:5px 9px}
   #list .sb,#list .tg,#list .cat-h{display:none}
   .cat,.cat-body{display:contents}
-  #panelToggle{display:none}
+  #panelToggle,#panelGrip{display:none}
   #info{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:36vh;padding:10px 12px}
   #info p{display:none}
   #hint{display:none}

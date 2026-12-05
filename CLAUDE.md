@@ -34,7 +34,12 @@ Asset URLs are root-absolute (`/textures/..`, `/vendor/..`) because the explorer
 - **Layouts:** `S.mode` = `'true'` | `'line'` | `'grid'`. Line/grid place the *visible* objects (sidebar toggles pick the set) side by side at true
   relative sizes: `relayout()` fills `b.linePos` and `S.box`; `b.layPos` eases toward it; `S.blend` eases between `b.orbitPos` and `b.layPos`.
 - **Focus:** `focusOn(id)` starts a tween (log-space camera distance + focus position); `applyLimits()` sets
-  OrbitControls min/max distance after it ends. Special ids: `whole`, `earthmoon`.
+  OrbitControls min/max distance after it ends. Special ids: `whole` and the planet+moons **systems** in `SYSTEMS` (`earthmoon`, `jupitersys`,
+  `saturnsys`): the camera frames the planet plus its currently visible moons (`sysMoons`), so new moons join a system automatically.
+- **Load defaults:** labels and orbit lines on; axis/equator guides and day/night border off. Play/pause toggle next to "Now" (`syncPlay`, remembers the last speed).
+  The time box collapses to date + play/pause + speed (`UI.timeOpen`). The sidebar width is draggable via `#panelGrip` (`--pw`, `UI.panelW`, double-click resets).
+- **Sidebar groups** (`CATEGORIES`): Stars, Planets, Moons and **Others** (= manmade + unknown merged; objects keep their own `category`, which still drives the
+  dot colour and info rows). Moon rows show their planet as a small blue capitalised label (`.par`). The site's `/objects/` index uses the same groups.
 - **Labels** are HTML elements projected each frame (`updateLabels`) with greedy collision hiding (text only: every object always keeps its
   dot, however tiny). Dot colour by category: star yellow, planet white, moon green, manmade red, unknown purple (`.lbl.cat-*` in the CSS).
 - **Time & positions:** `S.ms` is the simulation clock (UTC ms, clamped to 1700-2200). Positions come from
@@ -48,6 +53,10 @@ Asset URLs are root-absolute (`/textures/..`, `/vendor/..`) because the explorer
   key `sse.v1`) and are honoured by rendering, labels, picking and orbit lines. Parents must precede children in the array.
 - **Motion kinds:** `helio`/`geo` (astronomy-engine), `jmoon` (Galilean moons, `Astronomy.JupiterMoons`), `kepler` (JPL elements, ecliptic J2000, solved in `keplerPos`),
   `fixed` (Sun). Orient kinds: `earth`, `iau`, `locked` (parent's axis, lon 0 faces parent), `fixed` (unknown pole).
+  `kepler` with `el.e >= 1` is a **hyperbolic** orbit (`interstellar()` helper, 'Oumuamua; elements `{e,q,i,om,w,tp}`, `tp` = JD of perihelion): `keplerPos` solves
+  `M = e sinh H - H`; `motion.open` draws the orbit as an open `THREE.Line` sampled evenly in H (`fillOrbit`); `motion.maxAU` hides the object (`stale`) when it is
+  farther from the Sun than that (at the 1700/2200 limits it would be ~1000+ AU). `look.shape [sx,sy,sz]` stretches the sphere (r = half the longest axis).
+  Verified: vis-viva holds along the path, v_inf 26.4 km/s, 1.21 AU at the discovery date.
 - **Orientation:** `orientAxes(o,date)` fills `o.ax` (X lon 0, Y lon 90E, Z north) for every object: Earth from sidereal time +
   `Rotation_EQD_EQJ` (precise), others from `Astronomy.RotationAxis` (IAU). Applied as basis `makeBasis(X,Z,-Y)` to `o.orient`
   (sphere UVs need local +x = lon 0, +y = north, +z = lon 90W). Rotation only advances with the simulated date.

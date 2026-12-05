@@ -3,7 +3,7 @@ import Base from '../layouts/Base.astro';
 import { useT, hasUi } from '../i18n';
 import { LOCALES, type Locale } from '../i18n/locales';
 import { localePath } from '../lib/paths';
-import { CATEGORY_ORDER, loadAll, pickText } from '../lib/content';
+import { loadAll, pickText } from '../lib/content';
 
 interface Props {
   lang: Locale;
@@ -11,7 +11,14 @@ interface Props {
 const { lang } = Astro.props;
 const t = useT(lang);
 const { objects } = await loadAll();
-const groups = CATEGORY_ORDER.map((c) => ({ c, items: objects.filter((o) => o.data.category === c) })).filter((g) => g.items.length);
+// Same groups as the explorer sidebar: manmade and unknown are merged into "Others".
+const GROUPS = [
+  { key: 'star', cats: ['star'] },
+  { key: 'planet', cats: ['planet'] },
+  { key: 'moon', cats: ['moon'] },
+  { key: 'other', cats: ['manmade', 'unknown'] },
+];
+const groups = GROUPS.map((g) => ({ c: g.key, items: objects.filter((o) => g.cats.includes(o.data.category)) })).filter((g) => g.items.length);
 ---
 
 <Base
@@ -34,7 +41,7 @@ const groups = CATEGORY_ORDER.map((c) => ({ c, items: objects.filter((o) => o.da
               const { text } = pickText(o, lang);
               return (
                 <li>
-                  <a class={`card cat-${g.c}`} href={localePath(lang, o.id)}>
+                  <a class={`card cat-${o.data.category}`} href={localePath(lang, o.id)}>
                     <b>{text.name}</b>
                     <span>{text.subtype}</span>
                   </a>

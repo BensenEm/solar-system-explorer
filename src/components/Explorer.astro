@@ -14,7 +14,7 @@ const { objects } = await loadAll();
 const prefix = localePath(lang).replace(/\/$/, '');
 
 // Handed to public/js/main.js (classic script): which objects have a page, and the few translated strings it needs.
-const SSE = { lang, prefix, pages: objects.map((o) => o.id), t: { readMore: t('explorer.readMore') } };
+const SSE = { lang, prefix, pages: objects.map((o) => o.id), t: { readMore: t('explorer.readMore'), play: t('explorer.play'), pause: t('explorer.pause'), timeCollapse: t('explorer.timeCollapse'), timeExpand: t('explorer.timeExpand') } };
 const credits = t('explorer.credits', {
   solarSystemScope: '<a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a>',
 });
@@ -47,6 +47,7 @@ const credits = t('explorer.credits', {
 
     <button id="panelToggle" aria-label={t('explorer.sidebarToggle')}><svg viewBox="0 0 16 16"><path d="M10 3L5 8l5 5"></path></svg></button>
     <aside id="panel">
+      <div id="panelGrip" role="separator" aria-orientation="vertical" title={t('explorer.resize')}></div>
       <h1>{t('site.name')}<small>{t('explorer.hint')}</small></h1>
       <div class="seg" id="modes">
         <button data-m="true" class="on">{t('explorer.mode.true')}</button>
@@ -54,19 +55,16 @@ const credits = t('explorer.credits', {
         <button data-m="grid">{t('explorer.mode.grid')}</button>
       </div>
       <div id="list"></div>
-      <div class="datebox">
-        <div class="drow"><b id="dateTxt"></b><button id="btnNow">{t('explorer.now')}</button></div>
-        <input type="range" id="yearSl" min="0" max="1000" value="0" title={t('explorer.scrub')} />
-        <div class="seas">
-          <button data-s="mar_equinox">{t('explorer.season.mar')}</button>
-          <button data-s="jun_solstice">{t('explorer.season.jun')}</button>
-          <button data-s="sep_equinox">{t('explorer.season.sep')}</button>
-          <button data-s="dec_solstice">{t('explorer.season.dec')}</button>
+      <div class="datebox" id="datebox">
+        <div class="drow">
+          <b id="dateTxt"></b>
+          <span class="btns">
+            <button id="btnPlay" class="ico" type="button"></button>
+            <button id="btnNow" class="full" type="button">{t('explorer.now')}</button>
+            <button id="btnTime" class="ico fold" type="button" aria-expanded="true" aria-controls="timeMore"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
+          </span>
         </div>
-        <input type="date" id="dateIn" min="1700-01-01" max="2200-12-31" />
-      </div>
-      <div class="opts">
-        <label>{t('explorer.speed')}
+        <label class="spd">{t('explorer.speed')}
           <select id="speed" autocomplete="off">
             <option value="0">{t('explorer.speed.paused')}</option>
             <option value="0.0416667">{t('explorer.speed.hour')}</option>
@@ -77,6 +75,18 @@ const credits = t('explorer.credits', {
             <option value="100">{t('explorer.speed.100days')}</option>
           </select>
         </label>
+        <div class="more" id="timeMore">
+          <input type="range" id="yearSl" min="0" max="1000" value="0" title={t('explorer.scrub')} />
+          <div class="seas">
+            <button data-s="mar_equinox">{t('explorer.season.mar')}</button>
+            <button data-s="jun_solstice">{t('explorer.season.jun')}</button>
+            <button data-s="sep_equinox">{t('explorer.season.sep')}</button>
+            <button data-s="dec_solstice">{t('explorer.season.dec')}</button>
+          </div>
+          <input type="date" id="dateIn" min="1700-01-01" max="2200-12-31" />
+        </div>
+      </div>
+      <div class="opts">
         <label>{t('explorer.frame')}
           <select id="frameSel" autocomplete="off">
             <option value="sun" selected>{t('explorer.frame.sun')}</option>
@@ -84,8 +94,8 @@ const credits = t('explorer.credits', {
             <option value="body">{t('explorer.frame.body')}</option>
           </select>
         </label>
-        <label>{t('explorer.opt.axis')} <input type="checkbox" id="chkAxis" checked autocomplete="off" /></label>
-        <label>{t('explorer.opt.term')} <input type="checkbox" id="chkTerm" checked autocomplete="off" /></label>
+        <label>{t('explorer.opt.axis')} <input type="checkbox" id="chkAxis" autocomplete="off" /></label>
+        <label>{t('explorer.opt.term')} <input type="checkbox" id="chkTerm" autocomplete="off" /></label>
         <label>{t('explorer.opt.orbits')} <input type="checkbox" id="chkOrb" checked autocomplete="off" /></label>
         <label>{t('explorer.opt.labels')} <input type="checkbox" id="chkLbl" checked autocomplete="off" /></label>
       </div>
